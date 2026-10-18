@@ -586,12 +586,12 @@ def get_booking_payment_details(booking_id):
     row = get_db().execute(
         """
         SELECT b.*, c.name AS client_name,
-               COALESCE(SUM(p.amount), 0) AS paid
+               COALESCE((
+                   SELECT SUM(p.amount) FROM booking_payments AS p WHERE p.booking_id = b.id
+               ), 0) AS paid
         FROM bookings AS b
         JOIN clients AS c ON c.id = b.client_id
-        LEFT JOIN booking_payments AS p ON p.booking_id = b.id
         WHERE b.id = ?
-        GROUP BY b.id
         """,
         (booking_id,),
     ).fetchone()
@@ -1115,12 +1115,13 @@ def admin_home():
     upcoming_rows = get_db().execute(
         """
         SELECT b.booking_date, b.start_time, b.duration_hours, b.booking_type,
-               c.name AS client_name, b.total, COALESCE(SUM(p.amount), 0) AS paid
+               c.name AS client_name, b.total, COALESCE((
+                   SELECT SUM(p.amount) FROM booking_payments AS p WHERE p.booking_id = b.id
+               ), 0) AS paid
         FROM bookings AS b
         JOIN clients AS c ON c.id = b.client_id
-        LEFT JOIN booking_payments AS p ON p.booking_id = b.id
         WHERE b.status = 'active' AND b.booking_date >= ?
-        GROUP BY b.id ORDER BY b.booking_date ASC LIMIT 30
+        ORDER BY b.booking_date ASC LIMIT 30
         """, (today,)
     ).fetchall()
     upcoming = []
@@ -1478,12 +1479,12 @@ def build_booking_slots(selected_day, settings):
     booking_rows = db.execute(
         """
         SELECT b.*, c.name AS client_name, c.phone AS client_phone,
-               COALESCE(SUM(p.amount), 0) AS paid
+               COALESCE((
+                   SELECT SUM(p.amount) FROM booking_payments AS p WHERE p.booking_id = b.id
+               ), 0) AS paid
         FROM bookings AS b
         JOIN clients AS c ON c.id = b.client_id
-        LEFT JOIN booking_payments AS p ON p.booking_id = b.id
         WHERE b.booking_date = ?
-        GROUP BY b.id
         ORDER BY b.id DESC
         """,
         (selected_day.isoformat(),),
@@ -2327,11 +2328,11 @@ def booking_payments(booking_id):
     try:
         booking = db.execute(
             """
-            SELECT b.total, b.status, COALESCE(SUM(p.amount), 0) AS paid
+            SELECT b.total, b.status, COALESCE((
+                SELECT SUM(p.amount) FROM booking_payments AS p WHERE p.booking_id = b.id
+            ), 0) AS paid
             FROM bookings AS b
-            LEFT JOIN booking_payments AS p ON p.booking_id = b.id
             WHERE b.id = ?
-            GROUP BY b.id
             """,
             (booking_id,),
         ).fetchone()
