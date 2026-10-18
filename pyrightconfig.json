@@ -1,0 +1,14 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "include": [
+    "app.py",
+    "mysql_db.py"
+  ],
+  "exclude": [
+    ".venv",
+    "tests",
+    "**/__pycache__"
+  ]
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تفاصيل الحجز | Happy Family Resort</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  {% include '_pwa_head.html' %}
+</head>
+<body>
+  {% include "_admin_nav.html" %}
+  <main class="page-shell narrow">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">نظام إدارة الملعب</p>
+        <h1>تفاصيل الحجز</h1>
+        <p class="muted compact">{{ booking['client_name'] }} — {{ booking['booking_date'] }}، {{ booking['start_time']|arabic_time }} - {{ booking['end_time']|arabic_time }}</p>
+      </div>
+      <a class="button-link secondary" href="{{ url_for('booking_screen', date=booking['booking_date']) }}">العودة لساعات الحجز</a>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}" role="status">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+
+    <section class="payment-summary-card" aria-label="ملخص حساب الحجز">
+      <div class="payment-summary-values">
+        <div><span>إجمالي الحجز</span><strong>{{ '{:,}'.format(booking['total']) }}</strong></div>
+        <div><span>المدفوع</span><strong>{{ '{:,}'.format(booking['paid']) }}</strong></div>
+        <div><span>المتبقي</span><strong>{{ '{:,}'.format(booking['remaining']) }}</strong></div>
+      </div>
+      <span class="payment-state {{ 'fully-paid' if booking['payment_status'] == 'مدفوع بالكامل' else 'deposit' }}">{{ booking['payment_status'] }}</span>
+    </section>
+
+    {% if booking['deposit_held'] > 0 %}
+      <section class="deposit-summary-card">
+        <div><span>العربون المحفوظ</span><strong>{{ '{:,}'.format(booking['deposit_held']) }}</strong></div>
+        <span class="payment-state deposit">{{ booking['deposit_status'] }}</span>
+        <form method="post" action="{{ url_for('booking_deposit_refund', booking_id=booking['id']) }}" onsubmit="return confirm('هل تريد تأكيد استرداد العربون؟');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <select name="payment_method" aria-label="طريقة استرداد العربون"><option value="cash">نقدي</option><option value="transfer">تحويل</option></select>
+          <input name="note" type="text" placeholder="ملاحظة اختيارية">
+          <button class="secondary" type="submit">استرداد العربون</button>
+        </form>
+      </section>
+    {% elif booking['deposit_collected'] > 0 %}
+      <section class="deposit-summary-card"><div><span>العربون</span><strong>0</strong></div><span class="payment-state fully-paid">مسترد</span></section>
+    {% endif %}
+
+    {% if booking['status'] == 'active' and booking['remaining'] > 0 %}
+      <form class="form-card payment-form" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <h2>تسجيل دفعة جديدة</h2>
+        <div class="booking-field">
+          <label for="amount">قيمة الدفعة</label>
+          <input id="amount" name="amount" type="number" min="1" max="{{ booking['remaining'] }}" step="1" value="{{ amount }}" required>
+        </div>
+        <p class="field-help">أقصى مبلغ متاح للتسجيل: {{ '{:,}'.format(booking['remaining']) }}</p>
+        <button type="submit">تسجيل الدفعة</button>
+      </form>
+    {% elif booking['status'] != 'active' %}
+      <div class="empty-state payment-notice"><p>الحجز ملغى؛ يمكن عرض الدفعات السابقة فقط.</p></div>
+    {% else %}
+      <div class="empty-state payment-notice"><p>تم سداد الحجز بالكامل.</p></div>
+    {% endif %}
+
+    <section aria-labelledby="payment-history-title">
+      <div class="section-heading">
+        <h2 id="payment-history-title">سجل الدفعات</h2>
+      </div>
+      <div class="payment-history">
+        {% for payment in payments %}
+          <article class="payment-history-row">
+            <span>{{ payment['paid_at_local'] }}</span>
+            <strong>{{ '{:,}'.format(payment['amount']) }}</strong>
+          </article>
+        {% else %}
+          <div class="empty-state"><p>لم تُسجل دفعات لهذا الحجز بعد.</p></div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+  <button class="theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
+</body>
+</html>

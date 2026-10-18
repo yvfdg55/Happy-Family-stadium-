@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>استيراد العملاء | Happy Family Resort</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css') }}">
+  <script src="{{ url_for('static', filename='js/clients-import.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  {% include '_pwa_head.html' %}
+</head>
+<body>
+  {% include "_admin_nav.html" %}
+  <main class="page-shell narrow">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">نظام إدارة الملعب</p>
+        <h1>إضافة عملاء دفعة واحدة</h1>
+      </div>
+      <a class="button-link secondary" href="{{ url_for('clients_list') }}">العودة</a>
+    </header>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section class="form-card import-card">
+      <h2>من جهات اتصال الجهاز</h2>
+      <p class="helper-text">على الهاتف، اضغط الزر واسمح للتطبيق باختيار جهات الاتصال. لن يتم إرسال أي جهة إلا بعد اختيارك لها.</p>
+      <form id="device-contacts-form" method="post">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="source" value="device">
+        <input type="hidden" id="contacts-json" name="contacts" value="[]">
+        <button id="pick-contacts" type="button">اختيار جهات الاتصال</button>
+        <p id="contacts-status" class="helper-text" role="status"></p>
+      </form>
+    </section>
+
+    <section class="form-card import-card">
+      <h2>من ملف CSV</h2>
+      <p class="helper-text">استخدم أعمدة: <code>name, phone, notes</code> أو أسماء الأعمدة العربية المقابلة. الحد الأقصى 500 عميل.</p>
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="source" value="csv">
+        <label for="clients-file">ملف العملاء</label>
+        <input id="clients-file" name="file" type="file" accept=".csv,text/csv" required>
+        <button type="submit">استيراد ملف CSV</button>
+      </form>
+    </section>
+  </main>
+  <button class="theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
+</body>
+</html>

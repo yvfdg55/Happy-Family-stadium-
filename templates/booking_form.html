@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'تعديل الحجز' if booking_id else 'حجز موعد' }} | Happy Family Resort</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=13) }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/client-picker.js') }}" defer></script>
+  {% include '_pwa_head.html' %}
+</head>
+<body>
+  {% include "_admin_nav.html" %}
+  <main class="page-shell narrow">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">نظام إدارة الملعب</p>
+        <h1>{{ 'تعديل الحجز' if booking_id else 'حجز موعد' }}</h1>
+      </div>
+      <a class="button-link secondary" href="{{ url_for('booking_screen', date=form['booking_date']) }}">العودة لساعات الحجز</a>
+      {% if booking_id %}
+        <a class="button-link secondary" href="{{ url_for('booking_payments', booking_id=booking_id) }}">الدفعات</a>
+      {% endif %}
+    </header>
+
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+
+    {% if weekly_rule_id %}
+      <div class="recurring-notice">
+        هذا التعديل يخص هذه المناسبة فقط، وليس جميع الأسابيع. لتغيير السلسلة كلها
+        <a href="{{ url_for('recurring_booking_new', rule_id=weekly_rule_id) }}">عدّل قاعدة الحجز الأسبوعي</a>.
+        لا يمكن نقل هذه المناسبة إلى تاريخ آخر؛ ألغها وأنشئ حجزًا عاديًا بالتاريخ الجديد.
+      </div>
+    {% endif %}
+
+    {% if not clients %}
+      <div class="empty-state client-required">
+        <p>أضف عميلًا قبل إنشاء الحجز.</p>
+        <a class="button-link" href="{{ url_for('client_new') }}">إضافة عميل</a>
+      </div>
+    {% endif %}
+
+    <form class="form-card booking-form" method="post"
+          action="{{ url_for('booking_edit', booking_id=booking_id) if booking_id else url_for('booking_new') }}"
+          data-cycle-start="{{ cycle_start }}" data-window-hours="{{ window_hours }}" data-already-paid="{{ already_paid }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="booking-fields">
+        <div class="booking-field">
+          <label for="client_id">العميل</label>
+          <div class="client-picker" data-client-picker>
+            <input id="client_search" type="search" value="{{ (selected_client['name'] ~ ' — ' ~ selected_client['phone']) if selected_client else '' }}" placeholder="اكتب اسم العميل أو رقم الهاتف" autocomplete="off" aria-autocomplete="list" aria-controls="client_suggestions" aria-expanded="false" {% if not clients %}disabled{% endif %}>
+            <input id="client_id" name="client_id" type="hidden" value="{{ form['client_id'] }}">
+            <div id="client_suggestions" class="client-suggestions" role="listbox" hidden>
+              {% for client in clients %}
+                <button type="button" class="client-suggestion" role="option" data-client-id="{{ client['id'] }}">
+                  <strong>{{ client['name'] }}</strong><span>{{ client['phone'] }}</span>
+                </button>
+              {% endfor %}
+            </div>
+            <small id="client-search-help" class="field-help">ابدأ بالكتابة للبحث، ثم اختر العميل من النتائج.</small>
+          </div>
+        </div>
+
+        <div class="booking-field">
+          <label for="booking_date">التاريخ</label>
+          <input id="booking_date" name="booking_date" type="date" value="{{ form['booking_date'] }}" {% if weekly_rule_id %}readonly aria-describedby="weekly-date-help"{% endif %} required>
+          {% if weekly_rule_id %}<small id="weekly-date-help" class="field-help">تاريخ المناسبة الأسبوعية ثابت في هذا النموذج.</small>{% endif %}
+        </div>
+
+        <div class="booking-field">
+          <label for="start_time">وقت البداية</label>
+          <select id="start_time" name="start_time" required>
+            {% for time_value in start_time_options %}
+              <option value="{{ time_value }}" {{ 'selected' if form['start_time'] == time_value else '' }}>{{ time_value|arabic_time }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="booking-field">
+          <label for="end_time">وقت النهاية</label>
+          <output id="end_time" class="time-readout" aria-live="polite" aria-describedby="end-time-help">{{ end_time|arabic_time }}</output>
+          <small id="end-time-help" class="field-help">يتحدد حسب وقت البداية وعدد الساعات.</small>
+        </div>
+
+        <div class="booking-field">
+          <label for="hourly_rate">سعر الساعة</label>
+          <input id="hourly_rate" name="hourly_rate" type="number" min="0" step="1" value="{{ form['hourly_rate'] }}" required>
+        </div>
+
+        <div class="booking-field">
+          <label for="duration_hours">عدد الساعات</label>
+          <select id="duration_hours" name="duration_hours" required>
+            {% for hours in range(1, maximum_duration + 1) %}
+              <option value="{{ hours }}" {{ 'selected' if form['duration_hours'] == hours|string else '' }}>{{ hours }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="booking-field">
+          <label for="total">الإجمالي</label>
+          <input id="total" type="number" value="{{ total }}" readonly aria-live="polite">
+        </div>
+
+        {% if booking_id %}
+          <div class="booking-field">
+            <label for="already_paid">المدفوع حتى الآن</label>
+            <input id="already_paid" type="number" value="{{ already_paid }}" readonly>
+          </div>
+        {% else %}
+          <div class="booking-field">
+            <label for="initial_payment">العربون / المدفوع الآن</label>
+            <input id="initial_payment" name="initial_payment" type="number" min="0" max="{{ total }}" step="1" value="{{ form['initial_payment'] }}" required>
+            <small class="field-help">يُسجّل مع الحجز فور إنشائه.</small>
+          </div>
+        {% endif %}
+
+        <div class="booking-field">
+          <label for="remaining">المتبقي</label>
+          <input id="remaining" type="number" value="{{ remaining_preview }}" readonly aria-live="polite">
+        </div>
+
+        {% if booking_deposit > 0 %}
+          <div class="booking-field">
+            <label>العربون المحفوظ</label>
+            <input type="number" value="{{ booking_deposit }}" readonly>
+          </div>
+        {% endif %}
+
+        <div class="booking-field">
+          <label>حالة الدفع</label>
+          <output id="payment_status" class="payment-state {{ 'fully-paid' if payment_status_preview == 'مدفوع بالكامل' else 'deposit' }}" aria-live="polite">{{ payment_status_preview }}</output>
+        </div>
+
+        <div class="booking-field notes-field">
+          <label for="notes">ملاحظات</label>
+          <textarea id="notes" name="notes" rows="4">{{ form['notes'] }}</textarea>
+        </div>
+      </div>
+
+      <div class="booking-actions">
+        <button type="submit" {% if not clients %}disabled{% endif %}>{{ 'حفظ التعديلات' if booking_id else 'إنشاء الحجز' }}</button>
+        {% if booking_id %}
+          <button class="danger" type="submit" form="cancel-booking">إلغاء الحجز</button>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if booking_id %}
+      <form id="cancel-booking" method="post" action="{{ url_for('booking_cancel', booking_id=booking_id) }}"
+            onsubmit="return confirm('هل تريد إلغاء هذا الحجز؟');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"></form>
+    {% endif %}
+  </main>
+
+  <script>
+    (() => {
+      const form = document.querySelector('.booking-form');
+      const start = document.getElementById('start_time');
+      const duration = document.getElementById('duration_hours');
+      const rate = document.getElementById('hourly_rate');
+      const end = document.getElementById('end_time');
+      const total = document.getElementById('total');
+      const remaining = document.getElementById('remaining');
+      const paymentStatus = document.getElementById('payment_status');
+      const initialPayment = document.getElementById('initial_payment');
+      const alreadyPaid = Number(form.dataset.alreadyPaid) || 0;
+      const cycleStartMinutes = Number(form.dataset.cycleStart.split(':')[0]) * 60
+        + Number(form.dataset.cycleStart.split(':')[1]);
+      const windowHours = Number(form.dataset.windowHours);
+
+      function formatArabicTime(hour, minute) {
+        const displayHour = hour % 12 || 12;
+        const period = hour < 12 ? 'ص' : 'م';
+        return `${displayHour}:${String(minute).padStart(2, '0')} ${period}`;
+      }
+
+      function updateCalculatedFields() {
+        const startHour = Number(start.value.split(':')[0]);
+        const startMinute = Number(start.value.split(':')[1]);
+        const currentDuration = Number(duration.value) || 1;
+        const startMinutes = startHour * 60 + startMinute;
+        const startOffset = ((startMinutes - cycleStartMinutes + 1440) % 1440) / 60;
+        const maxDuration = Math.max(0, windowHours - startOffset);
+        duration.replaceChildren();
+        for (let hours = 1; hours <= maxDuration; hours += 1) {
+          const option = document.createElement('option');
+          option.value = String(hours);
+          option.textContent = String(hours);
+          duration.appendChild(option);
+        }
+        if (maxDuration > 0) {
+          duration.value = String(Math.min(currentDuration, maxDuration));
+          const endMinutes = (startMinutes + Number(duration.value) * 60) % 1440;
+          const endHour = Math.floor(endMinutes / 60);
+          const endMinute = endMinutes % 60;
+          end.textContent = formatArabicTime(endHour, endMinute);
+        } else {
+          end.textContent = '';
+        }
+        const hourlyRate = Number(rate.value);
+        const bookingTotal = Number.isFinite(hourlyRate) && maxDuration > 0
+          ? hourlyRate * Number(duration.value)
+          : NaN;
+        total.value = Number.isFinite(bookingTotal) ? String(bookingTotal) : '';
+
+        const paid = initialPayment ? (Number(initialPayment.value) || 0) : alreadyPaid;
+        if (initialPayment && Number.isFinite(bookingTotal)) {
+          initialPayment.max = String(bookingTotal);
+        }
+        if (!Number.isFinite(bookingTotal) || paid > bookingTotal) {
+          remaining.value = '';
+          paymentStatus.textContent = 'المدفوع يتجاوز الإجمالي';
+          paymentStatus.className = 'payment-state invalid';
+          return;
+        }
+        remaining.value = String(bookingTotal - paid);
+        const fullyPaid = paid === bookingTotal;
+        paymentStatus.textContent = fullyPaid ? 'مدفوع بالكامل' : 'عربون';
+        paymentStatus.className = `payment-state ${fullyPaid ? 'fully-paid' : 'deposit'}`;
+      }
+
+      start.addEventListener('change', updateCalculatedFields);
+      duration.addEventListener('change', updateCalculatedFields);
+      rate.addEventListener('input', updateCalculatedFields);
+      if (initialPayment) initialPayment.addEventListener('input', updateCalculatedFields);
+      updateCalculatedFields();
+
+    })();
+  </script>
+  <button class="theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
+</body>
+</html>

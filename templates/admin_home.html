@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة الإدارة | {{ venue_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  {% include '_pwa_head.html' %}
+</head>
+<body>
+  <div class="dashboard-layout">
+    <aside class="dashboard-sidebar" aria-label="التنقل الرئيسي">
+      <div class="sidebar-brand"><img class="brand-mark brand-logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt=""><div><strong>{{ venue_name }}</strong><small>Happy Family Resort · نظام الإدارة</small></div></div>
+      <nav class="sidebar-nav">
+        <a class="sidebar-link active" href="{{ url_for('admin_home') }}"><span class="sidebar-icon" aria-hidden="true">⌂</span>الرئيسية</a>
+        <p class="sidebar-label">الحجوزات</p>
+        <a class="sidebar-link" href="{{ url_for('booking_screen') }}"><span class="sidebar-icon" aria-hidden="true">▦</span>الحجوزات</a>
+        <a class="sidebar-link" href="{{ url_for('recurring_booking_new') }}"><span class="sidebar-icon" aria-hidden="true">↻</span>الحجوزات الأسبوعية</a>
+        <p class="sidebar-label">العملاء والمالية</p>
+        <a class="sidebar-link" href="{{ url_for('clients_list') }}"><span class="sidebar-icon" aria-hidden="true">♙</span>العملاء</a>
+        <a class="sidebar-link" href="{{ url_for('expenses_list') }}"><span class="sidebar-icon" aria-hidden="true">−</span>المصروفات</a>
+        <a class="sidebar-link" href="{{ url_for('income_list') }}"><span class="sidebar-icon" aria-hidden="true">+</span>واردات أخرى</a>
+        <a class="sidebar-link" href="{{ url_for('admin_reports') }}"><span class="sidebar-icon" aria-hidden="true">▥</span>التقارير</a>
+        <p class="sidebar-label">النظام</p>
+        <a class="sidebar-link" href="{{ url_for('settings_page') }}"><span class="sidebar-icon" aria-hidden="true">⚙</span>الإعدادات</a>
+        <a class="sidebar-link" href="{{ url_for('public_schedule') }}" target="_blank" rel="noopener"><span class="sidebar-icon" aria-hidden="true">◉</span>واجهة العملاء</a>
+      </nav>
+      <form class="sidebar-logout" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">تسجيل الخروج</button></form>
+    </aside>
+
+    <main class="dashboard-main">
+      <header class="dashboard-header">
+        <div><p class="eyebrow">لوحة التحكم</p><h1>مرحبًا، {{ username }}</h1><p class="dashboard-date">{{ dashboard_date }}</p></div>
+        <div class="dashboard-header-actions"><a class="header-icon-link secondary" href="{{ url_for('settings_page') }}" aria-label="الإعدادات" title="الإعدادات">⚙</a><button class="theme-toggle header-theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button><a class="button-link secondary" href="{{ url_for('admin_account') }}">حسابي</a><button class="mobile-menu-toggle secondary" type="button" aria-label="فتح القائمة">القائمة</button></div>
+      </header>
+
+      <section class="dashboard-stat-grid" aria-label="إحصائيات اليوم">
+        <article class="dashboard-stat"><span>دخل اليوم</span><strong>{{ '{:,}'.format(dashboard_stats['booking_income']) }}</strong><small>الحجوزات المدفوعة</small></article>
+        <article class="dashboard-stat"><span>حجوزات اليوم</span><strong>{{ '{:,}'.format(dashboard_stats['booking_count']) }}</strong><small>حجز نشط</small></article>
+        <article class="dashboard-stat"><span>الساعات المشغولة</span><strong>{{ '{:,}'.format(dashboard_stats['occupied_hours']) }}</strong><small>ساعة</small></article>
+        <article class="dashboard-stat"><span>الساعات المتاحة</span><strong>{{ '{:,}'.format(dashboard_stats['available_hours']) }}</strong><small>ساعة</small></article>
+        <article class="dashboard-stat"><span>المدفوع</span><strong>{{ '{:,}'.format(dashboard_stats['paid']) }}</strong><small>من قيمة الحجوزات</small></article>
+        <article class="dashboard-stat warning-stat"><span>المتبقي</span><strong>{{ '{:,}'.format(dashboard_stats['remaining']) }}</strong><small>مبالغ مستحقة</small></article>
+        <article class="dashboard-stat"><span>المصروفات</span><strong>{{ '{:,}'.format(dashboard_stats['expenses']) }}</strong><small>مصروفات اليوم</small></article>
+        <article class="dashboard-stat net-stat"><span>صافي اليوم</span><strong>{{ '{:,}'.format(dashboard_stats['net_income']) }}</strong><small>الإيرادات ناقص المصروفات</small></article>
+      </section>
+
+      <section class="dashboard-content-grid">
+        <article class="dashboard-panel current-venue-card">
+          <div class="premium-section-title"><h2>حالة الملعب الآن</h2><span class="dashboard-time">{{ current_time }}</span></div>
+          {% if current_booking %}
+            <div class="venue-state state-{{ 'fixed' if current_booking['booking_type'] == 'recurring' else 'booked' }}"><i></i><strong>{{ 'مثبت' if current_booking['booking_type'] == 'recurring' else 'محجوز' }}</strong></div>
+            <p>الساعة الحالية ضمن فترة حجز.</p>
+          {% else %}
+            <div class="venue-state state-empty"><i></i><strong>متاحة</strong></div>
+            <p>لا يوجد حجز نشط في الساعة الحالية.</p>
+          {% endif %}
+        </article>
+        <article class="dashboard-panel upcoming-panel">
+          <div class="premium-section-title"><h2>الحجوزات القادمة</h2><a href="{{ url_for('booking_screen') }}">عرض الكل</a></div>
+          <div class="upcoming-list">
+            {% for booking in upcoming_bookings %}
+              <div class="upcoming-item"><div><strong>{{ booking['start_time']|arabic_time }} · {{ booking['duration_hours'] }} س</strong><span>{{ booking['client_name'] }}</span></div><b class="payment-mini {{ 'paid' if booking['remaining'] == 0 else 'due' }}">{{ 'مدفوع' if booking['remaining'] == 0 else 'متبقي' }}</b></div>
+            {% else %}<p class="muted compact">لا توجد حجوزات قادمة.</p>{% endfor %}
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard-insights-grid" aria-label="أداء وإشغال الملعب">
+        <article class="dashboard-panel performance-panel">
+          <div class="premium-section-title">
+            <div><h2>أداء الملعب</h2><p class="muted compact">إجمالي الإيرادات خلال آخر 7 أيام</p></div>
+            <span class="insight-value">{{ '{:,}'.format(dashboard_performance['max_income']) }}</span>
+          </div>
+          <div class="performance-chart" role="img" aria-label="مخطط إيرادات آخر سبعة أيام">
+            {% for day in dashboard_performance['series'] %}
+              <div class="performance-bar-group">
+                <span class="performance-bar-value">{{ '{:,}'.format(day['income']) }}</span>
+                <div class="performance-bar-track"><i style="height: {{ day['bar_percent'] }}%"></i></div>
+                <span class="performance-bar-label">{{ day['label'] }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+        <article class="dashboard-panel occupancy-panel">
+          <div class="premium-section-title"><div><h2>إشغال الملعب</h2><p class="muted compact">دورة اليوم الحالية</p></div><span class="insight-value">{{ dashboard_performance['today_occupancy'] }}%</span></div>
+          <div class="occupancy-ring" style="--occupancy: {{ dashboard_performance['today_occupancy'] }}%" role="img" aria-label="نسبة إشغال الملعب {{ dashboard_performance['today_occupancy'] }} بالمئة"><strong>{{ dashboard_performance['today_occupancy'] }}<small>%</small></strong></div>
+          <div class="occupancy-meta"><span><i class="status-dot booked-dot"></i>محجوز <b>{{ dashboard_performance['today_booked_hours'] }} س</b></span><span><i class="status-dot available-dot"></i>متاح <b>{{ dashboard_performance['today_available_hours'] }} س</b></span></div>
+        </article>
+      </section>
+
+      <section class="dashboard-finance dashboard-legacy-finance" aria-label="ملخص اليوم المالي">
+        <div><span>دخل الحجوزات</span><strong>{{ '{:,}'.format(dashboard_finance['booking_income']) }}</strong></div>
+        <div><span>الواردات الأخرى</span><strong>{{ '{:,}'.format(dashboard_finance['other_income']) }}</strong></div>
+        <div><span>إجمالي الإيرادات</span><strong>{{ '{:,}'.format(dashboard_finance['total_income']) }}</strong></div>
+        <div><span>المصروفات</span><strong>{{ '{:,}'.format(dashboard_finance['expenses']) }}</strong></div>
+        <div><span>صافي الدخل</span><strong>{{ '{:,}'.format(dashboard_finance['net_income']) }}</strong></div>
+      </section>
+
+      <section class="quick-actions" aria-label="إجراءات سريعة">
+        <a class="quick-action primary" href="{{ url_for('booking_new') }}"><strong>+ حجز جديد</strong><span>إضافة موعد للملعب</span></a>
+        <a class="quick-action recurring-action" href="{{ url_for('recurring_booking_new') }}"><strong>↻ حجز أسبوعي</strong><span>إعداد حجز متكرر دائم</span></a>
+        <a class="quick-action" href="{{ url_for('client_new') }}"><strong>+ عميل جديد</strong><span>إضافة بيانات عميل</span></a>
+        <a class="quick-action" href="{{ url_for('expense_new') }}"><strong>+ إضافة مصروف</strong><span>تسجيل مصروف</span></a>
+        <a class="quick-action" href="{{ url_for('income_new') }}"><strong>+ وارد آخر</strong><span>تسجيل وارد</span></a>
+      </section>
+    </main>
+  </div>
+  <button class="theme-toggle dashboard-floating-theme" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
+  <script>
+    (() => { const button = document.querySelector('.mobile-menu-toggle'); const sidebar = document.querySelector('.dashboard-sidebar'); if (button && sidebar) button.addEventListener('click', () => sidebar.classList.toggle('is-open')); })();
+  </script>
+</body>
+</html>
