@@ -79,7 +79,6 @@
               </a>
               {% if slot['booking']['weekly_rule_id'] %}
                 <a class="recurring-instance-link" href="{{ url_for('booking_edit', booking_id=slot['booking']['id']) }}">تعديل أو إلغاء هذه المناسبة فقط</a>
-                <a class="recurring-instance-link recurring-payments-link" href="{{ url_for('booking_payments', booking_id=slot['booking']['id']) }}">{{ 'تسجيل دفعة لهذه المناسبة' if slot['booking']['status'] == 'active' else 'عرض دفعات هذه المناسبة' }}</a>
               {% endif %}
             </div>
             {% else %}

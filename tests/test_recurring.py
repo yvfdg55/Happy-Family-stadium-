@@ -273,6 +273,7 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     )
     target, other = occurrences
     payment_url = f"/admin/bookings/{target['id']}/payments"
+    edit_url = f"/admin/bookings/{target['id']}/edit"
     series_payments_url = f"/admin/recurring-bookings/{rule_id}/payments"
 
     rules_page = client.get("/admin/recurring-bookings/new")
@@ -283,17 +284,24 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     assert series_page.status_code == 200
     series_html = series_page.get_data(as_text=True)
     assert target["booking_date"] in series_html and other["booking_date"] in series_html
-    assert payment_url in series_html and "تسجيل دفعة" in series_html
+    assert edit_url in series_html and "فتح الحجز" in series_html
+    assert payment_url not in series_html and "تسجيل دفعة" not in series_html
     assert "إجمالي الموعد: 100 · المدفوع: 0 · المتبقي: 100" in series_html
     assert "غير مدفوع" in series_html
+    edit_page = client.get(edit_url)
+    assert edit_page.status_code == 200
+    edit_html = edit_page.get_data(as_text=True)
+    assert payment_url in edit_html and "الدفعات" in edit_html
+    assert "استخدم رابط «الدفعات» أعلى الصفحة" in edit_html
     routes = json.loads((Path(stadium.app.root_path) / "manus-routes.json").read_text())
     assert {"path": "/admin/recurring-bookings/:rule_id/payments", "title": "دفعات المواعيد المتكررة"} in routes["routes"]
 
     schedule = client.get(f"/admin/booking?date={target['booking_date']}")
     assert schedule.status_code == 200
     schedule_html = schedule.get_data(as_text=True)
-    assert payment_url in schedule_html
-    assert "تسجيل دفعة لهذه المناسبة" in schedule_html
+    assert edit_url in schedule_html
+    assert payment_url not in schedule_html
+    assert "تسجيل دفعة لهذه المناسبة" not in schedule_html
 
     initial = client.get(payment_url)
     assert initial.status_code == 200

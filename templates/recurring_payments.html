@@ -53,7 +53,11 @@
               <span class="payment-state {{ 'fully-paid' if occurrence['payment_status'] == 'مدفوع بالكامل' else 'partial-payment' if occurrence['payment_status'] == 'مدفوع جزئياً' else 'not-paid' }}">{{ occurrence['payment_status'] }}</span>
             </div>
             <div class="recurring-rule-actions">
-              <a class="button-link small {{ 'secondary' if occurrence['status'] != 'active' or occurrence['remaining'] <= 0 else '' }}" href="{{ url_for('booking_payments', booking_id=occurrence['id']) }}">{{ 'تسجيل دفعة' if occurrence['status'] == 'active' and occurrence['remaining'] > 0 else 'عرض الدفعات' }}</a>
+              {% if occurrence['status'] == 'active' %}
+                <a class="button-link small" href="{{ url_for('booking_edit', booking_id=occurrence['id']) }}">فتح الحجز</a>
+              {% else %}
+                <a class="button-link small secondary" href="{{ url_for('booking_payments', booking_id=occurrence['id']) }}">عرض الدفعات</a>
+              {% endif %}
             </div>
           </li>
         {% else %}
