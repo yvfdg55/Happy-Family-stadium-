@@ -21,6 +21,13 @@
       <a class="button-link secondary" href="{{ url_for('booking_screen', date=booking['booking_date']) }}">العودة لساعات الحجز</a>
     </header>
 
+    {% if booking['weekly_rule_id'] %}
+      <div class="recurring-notice" role="note">
+        <strong>هذه المناسبة جزء من حجز أسبوعي متكرر.</strong>
+        <p>الدفعات هنا تخص هذه المناسبة فقط؛ عربون السلسلة محفوظ بصورة مستقلة ولا يُخصم من رصيد هذا الموعد.</p>
+      </div>
+    {% endif %}
+
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
         <div class="alert {{ category }}" role="status">{{ message }}</div>
@@ -34,12 +41,12 @@
         <div><span>المدفوع</span><strong>{{ '{:,}'.format(booking['paid']) }}</strong></div>
         <div><span>المتبقي</span><strong>{{ '{:,}'.format(booking['remaining']) }}</strong></div>
       </div>
-      <span class="payment-state {{ 'fully-paid' if booking['payment_status'] == 'مدفوع بالكامل' else 'deposit' }}">{{ booking['payment_status'] }}</span>
+      <span class="payment-state {{ 'fully-paid' if booking['payment_status'] == 'مدفوع بالكامل' else 'partial-payment' if booking['payment_status'] == 'مدفوع جزئياً' else 'not-paid' }}">{{ booking['payment_status'] }}</span>
     </section>
 
     {% if booking['deposit_held'] > 0 %}
       <section class="deposit-summary-card">
-        <div><span>العربون المحفوظ</span><strong>{{ '{:,}'.format(booking['deposit_held']) }}</strong></div>
+        <div><span>{{ 'العربون المحفوظ للسلسلة' if booking['weekly_rule_id'] else 'العربون المحفوظ' }}</span><strong>{{ '{:,}'.format(booking['deposit_held']) }}</strong></div>
         <span class="payment-state deposit">{{ booking['deposit_status'] }}</span>
         <form method="post" action="{{ url_for('booking_deposit_refund', booking_id=booking['id']) }}" onsubmit="return confirm('هل تريد تأكيد استرداد العربون؟');">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

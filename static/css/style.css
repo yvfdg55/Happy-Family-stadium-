@@ -409,6 +409,8 @@ button.secondary:hover, .button-link.secondary:hover { background: #e8edd1; }
 .payment-summary-values strong { overflow-wrap: anywhere; }
 .payment-state { display: inline-block; width: fit-content; padding: .35rem .65rem; border-radius: 999px; font-size: .82rem; font-weight: 700; }
 .payment-state.deposit { color: #92400e; background: #fef3c7; }
+.payment-state.partial-payment { color: #92400e; background: #fef3c7; }
+.payment-state.not-paid { color: var(--muted); background: var(--surface-muted); }
 .payment-state.fully-paid { color: #166534; background: #dcfce7; }
 .payment-state.invalid { color: var(--danger); background: var(--danger-bg); }
 .payment-booking-footer .button-link { margin-top: 0; }
@@ -464,6 +466,7 @@ button.secondary:hover, .button-link.secondary:hover { background: #e8edd1; }
 .recurring-booking-wrap { display: grid; gap: .3rem; min-width: 0; }
 .recurring-booking-wrap .hour-card { width: 100%; }
 .recurring-instance-link { color: var(--muted); text-align: center; font-size: .72rem; }
+.recurring-payments-link { color: var(--primary); font-weight: 700; }
 .settings-help { margin: 0; padding: .8rem; border-radius: .6rem; color: #355c3e; background: #f8f5da; font-size: .85rem; line-height: 1.7; }
 .settings-color-heading h2 { margin: 0 0 .25rem; }
 .settings-color-heading p { margin: 0; }

@@ -217,9 +217,9 @@ def test_session_version_revokes_stale_session(client):
 def test_manifests_worker_and_icons_are_available(client):
     worker = client.get("/service-worker.js")
     assert worker.status_code == 200 and worker.headers["Service-Worker-Allowed"] == "/"
-    # The app currently ships cache-busting version 16.
+    # The app currently ships cache-busting version 17.
     source = worker.get_data(as_text=True)
-    assert "static-v16" in source
+    assert "static-v17" in source
     expected_icons = [
         "/static/icons/icon-192-no-yellow.png",
         "/static/icons/icon-512-no-yellow.png",

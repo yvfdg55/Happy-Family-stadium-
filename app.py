@@ -633,7 +633,9 @@ def get_booking_payment_details(booking_id):
     booking["deposit_held"] = max(0, booking["deposit_collected"] - booking["deposit_refunded"])
     booking["deposit_status"] = "مسترد" if booking["deposit_held"] == 0 and booking["deposit_collected"] else ("محفوظ" if booking["deposit_held"] else "لا يوجد")
     booking["payment_status"] = (
-        "مدفوع بالكامل" if booking["paid"] == booking["total"] else "عربون"
+        "مدفوع بالكامل" if booking["paid"] == booking["total"]
+        else "مدفوع جزئياً" if booking["paid"] > 0
+        else "غير مدفوع"
     )
     return booking
 

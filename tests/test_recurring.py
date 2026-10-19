@@ -255,6 +255,61 @@ def test_recurring_deposit_collect_refund_and_duplicate_refund_guard(client):
     assert len(db_query("SELECT id FROM recurring_deposit_transactions WHERE transaction_type='refund'")) == 1
 
 
+def test_recurring_occurrence_supports_post_booking_installments(client):
+    login_as_admin(client)
+    customer = add_client()
+    created = post_form(
+        client,
+        "/admin/recurring-bookings/new",
+        recurring_payload(customer, hourly_rate=100, deposit=50),
+    )
+    assert created.status_code == 302
+    rule_id = db_query("SELECT id FROM recurring_booking_rules")[0]["id"]
+    occurrences = db_query(
+        "SELECT id, booking_date FROM bookings WHERE weekly_rule_id=? ORDER BY booking_date LIMIT 2",
+        (rule_id,),
+    )
+    target, other = occurrences
+    payment_url = f"/admin/bookings/{target['id']}/payments"
+
+    schedule = client.get(f"/admin/booking?date={target['booking_date']}")
+    assert schedule.status_code == 200
+    schedule_html = schedule.get_data(as_text=True)
+    assert payment_url in schedule_html
+    assert "تسجيل دفعة لهذه المناسبة" in schedule_html
+
+    initial = client.get(payment_url)
+    assert initial.status_code == 200
+    initial_html = initial.get_data(as_text=True)
+    assert "هذه المناسبة فقط" in initial_html
+    assert "العربون المحفوظ للسلسلة" in initial_html
+    assert "غير مدفوع" in initial_html
+
+    first_payment = post_form(client, payment_url, {"amount": "30"})
+    assert first_payment.status_code == 302
+    paid = db_query("SELECT booking_id, amount FROM booking_payments ORDER BY id")
+    assert paid == [{"booking_id": target["id"], "amount": 30}]
+    assert db_query("SELECT id FROM booking_payments WHERE booking_id=?", (other["id"],)) == []
+
+    partial_html = client.get(payment_url).get_data(as_text=True)
+    assert "مدفوع جزئياً" in partial_html
+    assert "70" in partial_html
+    overpayment = post_form(client, payment_url, {"amount": "71"})
+    assert overpayment.status_code == 409
+    assert db_query("SELECT SUM(amount) AS paid FROM booking_payments WHERE booking_id=?", (target["id"],))[0]["paid"] == 30
+    assert db_query(
+        "SELECT transaction_type, amount FROM recurring_deposit_transactions WHERE rule_id=?",
+        (rule_id,),
+    ) == [{"transaction_type": "collect", "amount": 50}]
+
+    final_payment = post_form(client, payment_url, {"amount": "70"})
+    assert final_payment.status_code == 302
+    final_html = client.get(payment_url).get_data(as_text=True)
+    assert "مدفوع بالكامل" in final_html
+    assert db_query("SELECT SUM(amount) AS paid FROM booking_payments WHERE booking_id=?", (target["id"],))[0]["paid"] == 100
+    assert db_query("SELECT id FROM booking_payments WHERE booking_id=?", (other["id"],)) == []
+
+
 def test_invalid_refund_method_is_not_recorded(client):
     login_as_admin(client)
     customer = add_client()
