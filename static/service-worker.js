@@ -1,4 +1,4 @@
-const CACHE_NAME = 'happy-family-resort-static-v14';
+const CACHE_NAME = 'happy-family-resort-static-v15';
 const PRECACHE_URLS = [
   '/static/css/style.css',
   '/static/js/theme.js',
@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
   '/static/customer-manifest.webmanifest',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
-  '/static/icons/icon-maskable-512.png'
+  '/static/icons/icon-maskable-512-no-yellow.png'
 ];
 const CACHEABLE_PATHS = new Set(PRECACHE_URLS);
 

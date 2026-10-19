@@ -179,12 +179,15 @@ def test_session_version_revokes_stale_session(client):
 def test_manifests_worker_and_icons_are_available(client):
     worker = client.get("/service-worker.js")
     assert worker.status_code == 200 and worker.headers["Service-Worker-Allowed"] == "/"
-    # The app currently ships cache-busting version 14.
-    assert "static-v14" in worker.get_data(as_text=True)
+    # The app currently ships cache-busting version 15.
+    source = worker.get_data(as_text=True)
+    assert "static-v15" in source
+    assert "/static/icons/icon-maskable-512-no-yellow.png" in source
     for path in ["/static/manifest.webmanifest", "/static/customer-manifest.webmanifest"]:
         response = client.get(path)
         assert response.status_code == 200 and "Happy Family Resort" in response.get_data(as_text=True)
-    source = worker.get_data(as_text=True)
+        assert "/static/icons/icon-maskable-512-no-yellow.png" in response.get_data(as_text=True)
+    assert client.get("/static/icons/icon-maskable-512-no-yellow.png").status_code == 200
     assert "CACHEABLE_PATHS.has(url.pathname)" in source and "'/public-schedule'" not in source and "'/admin'" not in source
 
 
