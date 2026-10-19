@@ -118,6 +118,11 @@ def protect_state_changing_requests():
         expected = session.get("_csrf_token", "")
         supplied = request.form.get("_csrf_token", "")
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            if request.endpoint == "login":
+                app.logger.warning("Rejected login POST with an expired or missing CSRF token; starting a fresh session.")
+                session.clear()
+                flash("انتهت صلاحية جلسة الدخول. حدّث الصفحة ثم حاول مجددًا.", "error")
+                return redirect(url_for("login"))
             abort(400, description="Invalid CSRF token")
         if any(len(value) > 10000 for _key, values in request.form.lists() for value in values):
             abort(413, description="Form field is too long")

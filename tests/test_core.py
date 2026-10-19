@@ -90,6 +90,18 @@ def test_security_headers_and_csrf(client):
     assert post_form(client, "/logout", {"notes": "x" * 10001}).status_code == 413
 
 
+def test_stale_csrf_on_login_returns_fresh_login_form(client):
+    client.get("/login")
+    response = client.post(
+        "/login",
+        data={"username": "qa-admin", "password": "not-used", "_csrf_token": "stale-token"},
+    )
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    page = client.get(response.headers["Location"])
+    assert page.status_code == 200
+    assert "انتهت صلاحية جلسة الدخول" in page.get_data(as_text=True)
+
+
 def test_login_success_failures_and_throttle(client):
     client.get("/login")
     bad = post_form(client, "/login", {"username": "qa-admin", "password": "wrong"})
