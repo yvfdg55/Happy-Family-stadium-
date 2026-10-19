@@ -335,13 +335,16 @@ def test_hard_delete_is_blocked_when_weekly_series_has_financial_history(client,
 
 def test_weekly_delete_requires_login_and_csrf_and_handles_missing_rule(client):
     assert client.get("/admin/recurring-bookings/new").status_code==302
-    assert client.post("/admin/recurring-bookings/999/delete").status_code==400
+    missing_csrf = client.post("/admin/recurring-bookings/999/delete")
+    assert missing_csrf.status_code==302 and missing_csrf.headers["Location"].endswith("/login")
     login_as_admin(client)
     customer=add_client()
     post_form(client,"/admin/recurring-bookings/new",recurring_payload(customer,deposit=0))
     rule_id=db_query("SELECT id FROM recurring_booking_rules")[0]["id"]
-    assert client.post(f"/admin/recurring-bookings/{rule_id}/delete",data={}).status_code==400
+    missing_csrf = client.post(f"/admin/recurring-bookings/{rule_id}/delete",data={})
+    assert missing_csrf.status_code==302 and missing_csrf.headers["Location"].endswith("/login")
     assert len(db_query("SELECT id FROM recurring_booking_rules WHERE id=?",(rule_id,)))==1
+    login_as_admin(client)
     missing=post_form(client,"/admin/recurring-bookings/999/delete")
     assert missing.status_code==302
     assert "سبق حذفه" in client.get(missing.headers["Location"]).get_data(as_text=True)

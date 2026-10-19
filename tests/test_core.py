@@ -5,6 +5,18 @@ import pytest
 from conftest import db_query, login_as_admin, post_form
 
 import app as stadium
+from mysql_db import Connection as MySQLConnection
+
+
+def test_settings_upsert_translates_to_mysql_syntax():
+    connection = MySQLConnection.__new__(MySQLConnection)
+    query, params = connection._translate(
+        "INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?) "
+        "ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value"
+    )
+    assert params is None
+    assert "VALUES (%s, %s)" in query
+    assert "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)" in query
 
 
 @pytest.mark.parametrize("minute", range(1440))
@@ -86,7 +98,8 @@ def test_security_headers_and_csrf(client):
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
     assert response.headers["Cache-Control"] == "no-store"
-    assert client.post("/logout", data={}).status_code == 400
+    response = client.post("/logout", data={})
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
     assert post_form(client, "/logout", {"notes": "x" * 10001}).status_code == 413
 
 
@@ -99,7 +112,21 @@ def test_stale_csrf_on_login_returns_fresh_login_form(client):
     assert response.status_code == 302 and response.headers["Location"].endswith("/login")
     page = client.get(response.headers["Location"])
     assert page.status_code == 200
-    assert "انتهت صلاحية جلسة الدخول" in page.get_data(as_text=True)
+    assert "انتهت صلاحية الجلسة" in page.get_data(as_text=True)
+
+
+def test_stale_csrf_on_settings_does_not_save_and_returns_to_login(client):
+    login_as_admin(client)
+    before = {row["setting_key"]: row["setting_value"] for row in db_query("SELECT setting_key, setting_value FROM app_settings")}
+    response = client.post(
+        "/admin/settings",
+        data={"venue_name": "SHOULD_NOT_SAVE", "_csrf_token": "stale-token"},
+    )
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    page = client.get(response.headers["Location"])
+    assert page.status_code == 200 and "انتهت صلاحية الجلسة" in page.get_data(as_text=True)
+    after = {row["setting_key"]: row["setting_value"] for row in db_query("SELECT setting_key, setting_value FROM app_settings")}
+    assert after == before
 
 
 def test_login_success_failures_and_throttle(client):

@@ -118,10 +118,13 @@ def protect_state_changing_requests():
         expected = session.get("_csrf_token", "")
         supplied = request.form.get("_csrf_token", "")
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
-            if request.endpoint == "login":
-                app.logger.warning("Rejected login POST with an expired or missing CSRF token; starting a fresh session.")
+            if request.endpoint is not None:
+                app.logger.warning(
+                    "Rejected %s request with an expired or missing CSRF token; starting a fresh session.",
+                    request.endpoint,
+                )
                 session.clear()
-                flash("انتهت صلاحية جلسة الدخول. حدّث الصفحة ثم حاول مجددًا.", "error")
+                flash("انتهت صلاحية الجلسة. سجّل الدخول مجددًا ثم أعد إرسال النموذج.", "error")
                 return redirect(url_for("login"))
             abort(400, description="Invalid CSRF token")
         if any(len(value) > 10000 for _key, values in request.form.lists() for value in values):
@@ -583,7 +586,7 @@ def get_active_booking(booking_id):
 
 def get_booking_clients():
     return get_db().execute(
-        "SELECT id, name, phone FROM clients ORDER BY name COLLATE NOCASE, id DESC"
+        "SELECT id, name, phone FROM clients ORDER BY LOWER(name), id DESC"
     ).fetchall()
 
 
@@ -2019,7 +2022,7 @@ def recurring_booking_new(rule_id=None):
             conflict = recurring_rule_conflict_message(db, rule_values, settings=settings)
             if conflict:
                 raise BookingConflict(conflict)
-            db.execute(
+            inserted_rule = db.execute(
                 """
                 INSERT INTO recurring_booking_rules
                     (client_id, weekday, start_time, duration_hours, hourly_rate, deposit, notes)
@@ -2027,7 +2030,7 @@ def recurring_booking_new(rule_id=None):
                 """,
                 (client_id, weekday, start.strftime("%H:%M"), duration_hours, hourly_rate, deposit, defaults["notes"].strip()),
             )
-            rule_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+            rule_id = inserted_rule.lastrowid
             if deposit > 0:
                 db.execute(
                     "INSERT INTO recurring_deposit_transactions (rule_id, transaction_type, amount, note) VALUES (?, 'collect', ?, ?)",
@@ -2625,14 +2628,14 @@ def clients_list():
             """
             SELECT id, name, phone, notes
             FROM clients
-            WHERE name LIKE ? OR phone LIKE ?
-            ORDER BY name COLLATE NOCASE, id DESC
+            WHERE LOWER(name) LIKE LOWER(?) OR phone LIKE ?
+            ORDER BY LOWER(name), id DESC
             """,
             (f"%{query}%", f"%{query}%"),
         ).fetchall()
     else:
         clients = db.execute(
-            "SELECT id, name, phone, notes FROM clients ORDER BY name COLLATE NOCASE, id DESC"
+            "SELECT id, name, phone, notes FROM clients ORDER BY LOWER(name), id DESC"
         ).fetchall()
     return render_template("clients_list.html", clients=clients, query=query)
 
