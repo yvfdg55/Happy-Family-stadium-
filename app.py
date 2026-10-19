@@ -1293,9 +1293,11 @@ def settings_page():
 def theme_css():
     settings = get_app_settings()
     css = (
-        ":root {\n"
+        ":root,\nhtml[data-theme=\"dark\"] {\n"
         f"  --blue: {safe_theme_color(settings, 'primary_color')};\n"
         f"  --blue-dark: {safe_theme_color(settings, 'secondary_color')};\n"
+        f"  --primary: {safe_theme_color(settings, 'primary_color')};\n"
+        "  --primary-soft: color-mix(in srgb, var(--blue) 12%, var(--surface));\n"
         "}\n"
     )
     response = Response(css, mimetype="text/css")

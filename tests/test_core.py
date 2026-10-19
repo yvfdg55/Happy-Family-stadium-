@@ -72,16 +72,20 @@ def test_init_db_seeds_full_schema_defaults_and_admin(fresh_db):
     assert {"admins", "login_attempts", "clients", "bookings", "booking_payments", "recurring_booking_rules", "recurring_deposit_transactions", "expenses", "other_income", "app_settings"} <= tables
 
 
-def test_theme_css_uses_safe_values(client):
+def test_theme_css_uses_saved_colors_in_light_and_dark_modes(client):
     with stadium.app.app_context():
         db = stadium.get_db()
         db.execute("UPDATE app_settings SET setting_value='#123456' WHERE setting_key='primary_color'")
-        db.execute("UPDATE app_settings SET setting_value='bad' WHERE setting_key='secondary_color'")
+        db.execute("UPDATE app_settings SET setting_value='#654321' WHERE setting_key='secondary_color'")
         db.commit()
     response = client.get("/theme.css")
     body = response.get_data(as_text=True)
     assert response.status_code == 200 and "--blue: #123456" in body
-    assert f"--blue-dark: {stadium.DEFAULT_SETTINGS['secondary_color']}" in body
+    assert "--blue-dark: #654321" in body
+    assert "--primary: #123456" in body
+    assert "--primary-soft: color-mix(in srgb, var(--blue) 12%, var(--surface))" in body
+    assert 'html[data-theme="dark"] {' in body
+    assert response.headers["Cache-Control"] == "no-store"
 
 
 def test_root_and_admin_authentication(client):
