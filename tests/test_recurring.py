@@ -24,6 +24,27 @@ def test_recurring_form_renders_for_admin(client):
     assert client.get("/admin/recurring-bookings/new").status_code == 200
 
 
+def test_recurring_form_uses_filterable_client_picker(client):
+    login_as_admin(client)
+    client_id = add_client(name="أحمد الزيود", phone="0792000001")
+    response = client.get("/admin/recurring-bookings/new")
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert 'id="client_search" type="search"' in body
+    assert 'id="client_id" name="client_id" type="hidden" value=""' in body
+    assert f'data-client-id="{client_id}"' in body
+    assert "<strong>أحمد الزيود</strong>" in body
+    assert "/static/js/client-picker.js?v=14" in body
+    assert '<select id="client_id"' not in body
+
+    created = post_form(client, "/admin/recurring-bookings/new", recurring_payload(client_id))
+    assert created.status_code == 302
+    rule_id = db_query("SELECT id FROM recurring_booking_rules")[0]["id"]
+    edit_body = client.get(f"/admin/recurring-bookings/{rule_id}/edit").get_data(as_text=True)
+    assert f'id="client_id" name="client_id" type="hidden" value="{client_id}"' in edit_body
+    assert 'value="أحمد الزيود — 0792000001"' in edit_body
+
+
 def test_creating_rule_materializes_52_future_occurrences(client):
     login_as_admin(client)
     customer = add_client()

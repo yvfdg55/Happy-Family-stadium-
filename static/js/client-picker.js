@@ -4,7 +4,7 @@
   const clientId = document.getElementById('client_id');
   const suggestions = document.getElementById('client_suggestions');
   const help = document.getElementById('client-search-help');
-  const form = document.querySelector('.booking-form');
+  const form = picker?.closest('form');
 
   if (!picker || !search || !clientId || !suggestions || !form) return;
 

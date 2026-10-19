@@ -1978,9 +1978,15 @@ def recurring_booking_new(rule_id=None):
         start_time_options.insert(0, defaults["start_time"])
 
     def render_form(error=None, status=200):
+        clients = get_booking_clients()
+        selected_client = next(
+            (client for client in clients if str(client["id"]) == defaults["client_id"]),
+            None,
+        )
         return render_template(
             "recurring_booking_form.html",
-            clients=get_booking_clients(),
+            clients=clients,
+            selected_client=selected_client,
             form=defaults,
             start_time_options=start_time_options,
             rule_id=rule_id,

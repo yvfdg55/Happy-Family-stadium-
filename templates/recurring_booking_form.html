@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/client-picker.js', v=14) }}" defer></script>
   {% include '_pwa_head.html' %}
 </head>
 <body>
@@ -32,18 +33,30 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}<div class="alert {{ category }}" role="status">{{ message }}</div>{% endfor %}
     {% endwith %}
+    {% if not clients %}
+      <div class="empty-state client-required">
+        <p>أضف عميلًا قبل إنشاء الحجز الأسبوعي.</p>
+        <a class="button-link" href="{{ url_for('client_new') }}">إضافة عميل</a>
+      </div>
+    {% endif %}
 
     <form class="form-card recurring-form" method="post" action="{{ url_for('recurring_booking_new', rule_id=rule_id) if rule_id else url_for('recurring_booking_new') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <div class="booking-fields">
         <div class="booking-field">
           <label for="client_id">العميل</label>
-          <select id="client_id" name="client_id" required>
-            <option value="">اختر العميل</option>
-            {% for client in clients %}
-              <option value="{{ client['id'] }}" {{ 'selected' if form['client_id'] == client['id']|string else '' }}>{{ client['name'] }} — {{ client['phone'] }}</option>
-            {% endfor %}
-          </select>
+          <div class="client-picker" data-client-picker>
+            <input id="client_search" type="search" value="{{ (selected_client['name'] ~ ' — ' ~ selected_client['phone']) if selected_client else '' }}" placeholder="اكتب اسم العميل أو رقم الهاتف" autocomplete="off" aria-autocomplete="list" aria-controls="client_suggestions" aria-expanded="false" {% if not clients %}disabled{% endif %}>
+            <input id="client_id" name="client_id" type="hidden" value="{{ selected_client['id'] if selected_client else '' }}">
+            <div id="client_suggestions" class="client-suggestions" role="listbox" hidden>
+              {% for client in clients %}
+                <button type="button" class="client-suggestion" role="option" data-client-id="{{ client['id'] }}">
+                  <strong>{{ client['name'] }}</strong><span>{{ client['phone'] }}</span>
+                </button>
+              {% endfor %}
+            </div>
+            <small id="client-search-help" class="field-help">ابدأ بالكتابة للبحث، ثم اختر العميل من النتائج.</small>
+          </div>
         </div>
         <div class="booking-field">
           <label for="weekday">اليوم الأسبوعي</label>
@@ -80,7 +93,7 @@
           <textarea id="notes" name="notes" rows="4">{{ form['notes'] }}</textarea>
         </div>
       </div>
-      <button class="recurring-button" type="submit">{{ 'حفظ تعديل الحجز' if rule_id else 'حفظ الحجز الأسبوعي الدائم' }}</button>
+      <button class="recurring-button" type="submit" {% if not clients %}disabled{% endif %}>{{ 'حفظ تعديل الحجز' if rule_id else 'حفظ الحجز الأسبوعي الدائم' }}</button>
     </form>
 
     <section class="recurring-rules-section" aria-labelledby="recurring-rules-title">
