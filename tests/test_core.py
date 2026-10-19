@@ -67,6 +67,8 @@ def test_theme_color_validation(value, expected):
 def test_init_db_seeds_full_schema_defaults_and_admin(fresh_db):
     settings = {r["setting_key"]: r["setting_value"] for r in db_query("SELECT setting_key, setting_value FROM app_settings")}
     assert settings == stadium.DEFAULT_SETTINGS
+    assert settings["primary_color"] == "#0000ff"
+    assert settings["secondary_color"] == "#ff0000"
     assert db_query("SELECT username, session_version FROM admins") == [{"username": "qa-admin", "session_version": 0}]
     tables = {r["name"] for r in db_query("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"admins", "login_attempts", "clients", "bookings", "booking_payments", "recurring_booking_rules", "recurring_deposit_transactions", "expenses", "other_income", "app_settings"} <= tables
@@ -177,8 +179,8 @@ def test_session_version_revokes_stale_session(client):
 def test_manifests_worker_and_icons_are_available(client):
     worker = client.get("/service-worker.js")
     assert worker.status_code == 200 and worker.headers["Service-Worker-Allowed"] == "/"
-    # The app currently ships cache-busting version 13.
-    assert "static-v13" in worker.get_data(as_text=True)
+    # The app currently ships cache-busting version 14.
+    assert "static-v14" in worker.get_data(as_text=True)
     for path in ["/static/manifest.webmanifest", "/static/customer-manifest.webmanifest"]:
         response = client.get(path)
         assert response.status_code == 200 and "Happy Family Resort" in response.get_data(as_text=True)

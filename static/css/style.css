@@ -1,10 +1,10 @@
 :root {
   color-scheme: light;
   --navy: #203329;
-  --blue: #237447;
-  --blue-dark: #d64b27;
-  --primary: #185637;
-  --primary-soft: #f2f5d8;
+  --blue: #0000ff;
+  --blue-dark: #ff0000;
+  --primary: #0000ff;
+  --primary-soft: color-mix(in srgb, var(--blue) 12%, var(--surface));
   --success: #15803d;
   --warning: #c2410c;
   --info: #0789a1;
@@ -24,11 +24,11 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --blue: #4f9cff;
-  --blue-dark: #75b8ff;
+  --blue: #0000ff;
+  --blue-dark: #ff0000;
   --navy: #e7f0ff;
-  --primary: #a9ceff;
-  --primary-soft: #203b5e;
+  --primary: #0000ff;
+  --primary-soft: color-mix(in srgb, var(--blue) 12%, var(--surface));
   --surface: #14243a;
   --surface-muted: #1a2e47;
   --muted: #a4b6cc;

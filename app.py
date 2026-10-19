@@ -61,8 +61,8 @@ DEFAULT_SETTINGS = {
     "work_start": "10:00",
     "work_end": "10:00",
     "booking_duration": "1",
-    "primary_color": "#237447",
-    "secondary_color": "#d64b27",
+    "primary_color": "#0000ff",
+    "secondary_color": "#ff0000",
 }
 LEGACY_BRAND_DEFAULTS = {
     "venue_name": "الملعب",
