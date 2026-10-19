@@ -2273,6 +2273,81 @@ def recurring_booking_resume(rule_id):
     return redirect_to_recurring_booking_list()
 
 
+@app.route("/admin/recurring-bookings/<int:rule_id>/payments", methods=["GET"])
+@login_required
+def recurring_booking_payments(rule_id):
+    db = get_db()
+    rule = db.execute(
+        """
+        SELECT r.*, c.name AS client_name
+        FROM recurring_booking_rules AS r
+        JOIN clients AS c ON c.id = r.client_id
+        WHERE r.id = ?
+        """,
+        (rule_id,),
+    ).fetchone()
+    if rule is None:
+        flash("الحجز الأسبوعي غير موجود.", "error")
+        return redirect_to_recurring_booking_list()
+
+    rows = db.execute(
+        """
+        SELECT b.id, b.booking_date, b.start_time, b.end_time, b.total, b.status,
+               COALESCE(p.paid, 0) AS paid
+        FROM bookings AS b
+        LEFT JOIN (
+            SELECT booking_id, SUM(amount) AS paid
+            FROM booking_payments
+            GROUP BY booking_id
+        ) AS p ON p.booking_id = b.id
+        WHERE b.weekly_rule_id = ?
+        ORDER BY b.booking_date, b.start_time, b.id
+        """,
+        (rule_id,),
+    ).fetchall()
+
+    weekday_names = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+    occurrences = []
+    for row in rows:
+        occurrence = dict(row)
+        occurrence["paid"] = int(occurrence["paid"] or 0)
+        occurrence["remaining"] = max(0, int(occurrence["total"]) - occurrence["paid"])
+        occurrence["weekday_name"] = weekday_names[
+            datetime.strptime(occurrence["booking_date"], "%Y-%m-%d").weekday()
+        ]
+        occurrence["payment_status"] = (
+            "مدفوع بالكامل" if occurrence["paid"] >= occurrence["total"]
+            else "مدفوع جزئياً" if occurrence["paid"] > 0
+            else "غير مدفوع"
+        )
+        occurrences.append(occurrence)
+
+    deposit = db.execute(
+        """
+        SELECT COALESCE(SUM(CASE WHEN transaction_type = 'collect' THEN amount ELSE 0 END), 0) AS collected,
+               COALESCE(SUM(CASE WHEN transaction_type = 'refund' THEN amount ELSE 0 END), 0) AS refunded
+        FROM recurring_deposit_transactions
+        WHERE rule_id = ?
+        """,
+        (rule_id,),
+    ).fetchone()
+    deposit_held = max(0, int(deposit["collected"] or 0) - int(deposit["refunded"] or 0))
+    client_filter = request.args.get("client_filter", "").strip()[:100]
+    rule_status = request.args.get("rule_status", "")
+    if rule_status not in ("", "active", "stopped"):
+        rule_status = ""
+    rule_data = dict(rule)
+    rule_data["weekday_name"] = weekday_names[rule_data["weekday"]]
+    return render_template(
+        "recurring_payments.html",
+        rule=rule_data,
+        occurrences=occurrences,
+        deposit_held=deposit_held,
+        client_filter=client_filter,
+        rule_status=rule_status,
+    )
+
+
 @app.route("/admin/bookings/<int:booking_id>/edit", methods=["GET", "POST"])
 @login_required
 def booking_edit(booking_id):

@@ -1,4 +1,6 @@
 from datetime import datetime
+import json
+from pathlib import Path
 
 import pytest
 from conftest import (
@@ -271,6 +273,21 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     )
     target, other = occurrences
     payment_url = f"/admin/bookings/{target['id']}/payments"
+    series_payments_url = f"/admin/recurring-bookings/{rule_id}/payments"
+
+    rules_page = client.get("/admin/recurring-bookings/new")
+    assert rules_page.status_code == 200
+    assert series_payments_url in rules_page.get_data(as_text=True)
+    assert "دفعات المواعيد" in rules_page.get_data(as_text=True)
+    series_page = client.get(series_payments_url)
+    assert series_page.status_code == 200
+    series_html = series_page.get_data(as_text=True)
+    assert target["booking_date"] in series_html and other["booking_date"] in series_html
+    assert payment_url in series_html and "تسجيل دفعة" in series_html
+    assert "إجمالي الموعد: 100 · المدفوع: 0 · المتبقي: 100" in series_html
+    assert "غير مدفوع" in series_html
+    routes = json.loads((Path(stadium.app.root_path) / "manus-routes.json").read_text())
+    assert {"path": "/admin/recurring-bookings/:rule_id/payments", "title": "دفعات المواعيد المتكررة"} in routes["routes"]
 
     schedule = client.get(f"/admin/booking?date={target['booking_date']}")
     assert schedule.status_code == 200
@@ -294,6 +311,9 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     partial_html = client.get(payment_url).get_data(as_text=True)
     assert "مدفوع جزئياً" in partial_html
     assert "70" in partial_html
+    series_partial_html = client.get(series_payments_url).get_data(as_text=True)
+    assert "إجمالي الموعد: 100 · المدفوع: 30 · المتبقي: 70" in series_partial_html
+    assert "مدفوع جزئياً" in series_partial_html
     overpayment = post_form(client, payment_url, {"amount": "71"})
     assert overpayment.status_code == 409
     assert db_query("SELECT SUM(amount) AS paid FROM booking_payments WHERE booking_id=?", (target["id"],))[0]["paid"] == 30
@@ -306,6 +326,9 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     assert final_payment.status_code == 302
     final_html = client.get(payment_url).get_data(as_text=True)
     assert "مدفوع بالكامل" in final_html
+    series_final_html = client.get(series_payments_url).get_data(as_text=True)
+    assert "إجمالي الموعد: 100 · المدفوع: 100 · المتبقي: 0" in series_final_html
+    assert "مدفوع بالكامل" in series_final_html
     assert db_query("SELECT SUM(amount) AS paid FROM booking_payments WHERE booking_id=?", (target["id"],))[0]["paid"] == 100
     assert db_query("SELECT id FROM booking_payments WHERE booking_id=?", (other["id"],)) == []
 

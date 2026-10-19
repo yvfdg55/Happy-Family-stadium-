@@ -1,0 +1,67 @@
+{% from "_time_display.html" import time_label, time_range -%}
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دفعات المواعيد المتكررة | Happy Family Resort</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  {% include '_pwa_head.html' %}
+</head>
+<body>
+  {% include "_admin_nav.html" %}
+  <main class="page-shell">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">الحجوزات الأسبوعية</p>
+        <h1>دفعات المواعيد</h1>
+        <p class="muted compact">{{ rule['client_name'] }} — {{ rule['weekday_name'] }}، {{ time_label(rule['start_time']) }}</p>
+      </div>
+      <div class="toolbar">
+        <a class="button-link secondary" href="{{ url_for('recurring_booking_new', rule_id=rule['id'], client_filter=client_filter or None, rule_status=rule_status or None) }}">إدارة السلسلة</a>
+        <a class="button-link secondary" href="{{ url_for('recurring_booking_new', client_filter=client_filter or None, rule_status=rule_status or None) }}">قائمة السلاسل</a>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}" role="status">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section class="payment-summary-card" aria-label="معلومات عربون السلسلة">
+      <div class="payment-summary-values">
+        <div><span>العربون المحتفظ به للسلسلة</span><strong>{{ '{:,}'.format(deposit_held) }}</strong></div>
+        <div><span>عدد المواعيد</span><strong>{{ occurrences|length }}</strong></div>
+      </div>
+      <p class="muted compact">العربون منفصل عن دفعات المواعيد؛ تُسجّل كل دفعة على الموعد المحدد ولا تخصم من رصيد المواعيد الأخرى.</p>
+    </section>
+
+    <section aria-labelledby="recurring-appointments-title">
+      <div class="section-heading">
+        <h2 id="recurring-appointments-title">مواعيد السلسلة وحساب كل موعد</h2>
+      </div>
+      <ul class="recurring-rules-list">
+        {% for occurrence in occurrences %}
+          <li class="recurring-rule-item">
+            <div class="recurring-rule-details">
+              <strong>{{ occurrence['weekday_name'] }} — {{ occurrence['booking_date'] }}، {{ time_range(occurrence['start_time'], occurrence['end_time']) }}</strong>
+              <span>إجمالي الموعد: {{ '{:,}'.format(occurrence['total']) }} · المدفوع: {{ '{:,}'.format(occurrence['paid']) }} · المتبقي: {{ '{:,}'.format(occurrence['remaining']) }}</span>
+              {% if occurrence['status'] != 'active' %}<span>الحجز ملغى؛ سجل الدفعات للعرض فقط.</span>{% endif %}
+              <span class="payment-state {{ 'fully-paid' if occurrence['payment_status'] == 'مدفوع بالكامل' else 'partial-payment' if occurrence['payment_status'] == 'مدفوع جزئياً' else 'not-paid' }}">{{ occurrence['payment_status'] }}</span>
+            </div>
+            <div class="recurring-rule-actions">
+              <a class="button-link small {{ 'secondary' if occurrence['status'] != 'active' or occurrence['remaining'] <= 0 else '' }}" href="{{ url_for('booking_payments', booking_id=occurrence['id']) }}">{{ 'تسجيل دفعة' if occurrence['status'] == 'active' and occurrence['remaining'] > 0 else 'عرض الدفعات' }}</a>
+            </div>
+          </li>
+        {% else %}
+          <li class="empty-state"><p>لا توجد مواعيد مرتبطة بهذه السلسلة.</p></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+  <button class="theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
+</body>
+</html>

@@ -137,6 +137,7 @@
                 {% endif %}
               </div>
               <div class="recurring-rule-actions">
+                <a class="button-link small" href="{{ url_for('recurring_booking_payments', rule_id=rule['id'], client_filter=client_filter or None, rule_status=rule_status or None) }}">دفعات المواعيد</a>
                 <a class="button-link small secondary" href="{{ url_for('recurring_booking_new', rule_id=rule['id'], client_filter=client_filter or None, rule_status=rule_status or None) }}">تعديل السلسلة</a>
                 {% if rule['active'] %}
                   <form method="post" action="{{ url_for('recurring_booking_stop', rule_id=rule['id']) }}" onsubmit="return confirm('هل تريد إيقاف الحجز الأسبوعي؟ ستبقى المواعيد المنشأة مسبقًا محجوزة.');">
