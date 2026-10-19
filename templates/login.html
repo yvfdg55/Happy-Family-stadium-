@@ -12,7 +12,7 @@
 <body>
   <main class="auth-shell">
     <section class="auth-card" aria-labelledby="page-title">
-      <img class="brand-mark brand-logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="شعار Happy Family Resort">
+      <img class="brand-mark brand-logo" src="{{ url_for('static', filename='icons/icon-192-no-yellow.png') }}" alt="شعار Happy Family Resort">
       <p class="eyebrow">Happy Family Resort</p>
       <h1 id="page-title">تسجيل الدخول</h1>
       <p class="muted">أدخل بيانات المسؤول للمتابعة.</p>
@@ -30,6 +30,11 @@
 
         <label for="password">كلمة المرور</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+        <label class="remember-me" for="remember-me">
+          <input id="remember-me" name="remember_me" type="checkbox" value="1">
+          <span>تذكرني على هذا الجهاز لمدة 30 يومًا</span>
+        </label>
 
         <button type="submit">دخول</button>
       </form>

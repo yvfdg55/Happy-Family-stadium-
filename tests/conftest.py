@@ -16,6 +16,9 @@ os.environ["SESSION_COOKIE_SECURE"] = "false"
 os.environ["APP_UTC_OFFSET_HOURS"] = "3"
 os.environ["APP_ENV"] = "test"
 os.environ["TRUSTED_HOSTS"] = "localhost"
+# Never inherit the managed production MySQL URL in tests; an empty value keeps
+# load_dotenv from replacing it with a local .env value before app import.
+os.environ["DATABASE_URL"] = ""
 os.environ["DATABASE_PATH"] = str(
     Path(tempfile.gettempdir()) / f"stadium-qa-bootstrap-{uuid.uuid4().hex}.sqlite3"
 )
@@ -23,6 +26,7 @@ os.environ["DATABASE_PATH"] = str(
 import pytest
 
 import app as stadium
+assert not stadium.USING_MYSQL, "Tests must use isolated SQLite, never managed MySQL."
 
 flask_app = stadium.app
 

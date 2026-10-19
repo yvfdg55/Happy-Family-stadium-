@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from conftest import db_query, login_as_admin, post_form
@@ -153,6 +153,44 @@ def test_stale_csrf_on_settings_does_not_save_and_returns_to_login(client):
     assert after == before
 
 
+def test_login_remember_me_controls_permanent_session(client):
+    assert stadium.app.config["PERMANENT_SESSION_LIFETIME"].total_seconds() == 30 * 24 * 60 * 60
+    page = client.get("/login").get_data(as_text=True)
+    assert 'name="remember_me"' in page and "تذكرني على هذا الجهاز لمدة 30 يومًا" in page
+
+    regular = post_form(client, "/login", {
+        "username": "qa-admin",
+        "password": "QA-only-password-2026-do-not-reuse",
+    })
+    assert regular.status_code == 302
+    regular_cookie = regular.headers.get("Set-Cookie", "")
+    assert "Max-Age=" not in regular_cookie and "Expires=" not in regular_cookie
+    with client.session_transaction() as session:
+        assert not session.permanent
+    assert client.get("/admin").status_code == 200
+    with client.session_transaction() as session:
+        assert not session.permanent
+
+    remembered_client = stadium.app.test_client()
+    remembered_client.get("/login")
+    remembered = post_form(remembered_client, "/login", {
+        "username": "qa-admin",
+        "password": "QA-only-password-2026-do-not-reuse",
+        "remember_me": "1",
+    })
+    assert remembered.status_code == 302
+    remembered_cookie = remembered.headers.get("Set-Cookie", "")
+    assert "Expires=" in remembered_cookie and "Max-Age=" not in remembered_cookie
+    expiry = datetime.strptime(
+        remembered_cookie.split("Expires=", 1)[1].split(";", 1)[0],
+        "%a, %d %b %Y %H:%M:%S GMT",
+    ).replace(tzinfo=timezone.utc)
+    remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
+    assert 29 * 24 * 60 * 60 <= remaining <= 30 * 24 * 60 * 60
+    with remembered_client.session_transaction() as session:
+        assert session.permanent
+
+
 def test_login_success_failures_and_throttle(client):
     client.get("/login")
     bad = post_form(client, "/login", {"username": "qa-admin", "password": "wrong"})
@@ -179,15 +217,29 @@ def test_session_version_revokes_stale_session(client):
 def test_manifests_worker_and_icons_are_available(client):
     worker = client.get("/service-worker.js")
     assert worker.status_code == 200 and worker.headers["Service-Worker-Allowed"] == "/"
-    # The app currently ships cache-busting version 15.
+    # The app currently ships cache-busting version 16.
     source = worker.get_data(as_text=True)
-    assert "static-v15" in source
-    assert "/static/icons/icon-maskable-512-no-yellow.png" in source
+    assert "static-v16" in source
+    expected_icons = [
+        "/static/icons/icon-192-no-yellow.png",
+        "/static/icons/icon-512-no-yellow.png",
+        "/static/icons/icon-maskable-512-no-yellow.png",
+    ]
+    assert all(icon in source for icon in expected_icons)
     for path in ["/static/manifest.webmanifest", "/static/customer-manifest.webmanifest"]:
         response = client.get(path)
         assert response.status_code == 200 and "Happy Family Resort" in response.get_data(as_text=True)
-        assert "/static/icons/icon-maskable-512-no-yellow.png" in response.get_data(as_text=True)
-    assert client.get("/static/icons/icon-maskable-512-no-yellow.png").status_code == 200
+        assert all(icon in response.get_data(as_text=True) for icon in expected_icons)
+    for icon in expected_icons:
+        assert client.get(icon).status_code == 200
+    for path in ["/login", "/public-schedule"]:
+        page = client.get(path).get_data(as_text=True)
+        assert "v=16" in page and "icon-192-no-yellow.png" in page
+        assert 'rel="apple-touch-icon"' in page and 'rel="icon"' in page
+    login_as_admin(client)
+    admin_page = client.get("/admin").get_data(as_text=True)
+    assert "v=16" in admin_page and "icon-192-no-yellow.png" in admin_page
+    assert "icons/icon-192.png" not in admin_page
     assert "CACHEABLE_PATHS.has(url.pathname)" in source and "'/public-schedule'" not in source and "'/admin'" not in source
 
 

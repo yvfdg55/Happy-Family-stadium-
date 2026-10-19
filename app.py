@@ -91,7 +91,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "true").lower() not in {"0", "false", "no"},
     SESSION_COOKIE_SAMESITE=("None" if os.getenv("PUBLIC_PREVIEW", "false").lower() in {"1", "true", "yes"} else "Lax"),
-    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     MAX_CONTENT_LENGTH=1024 * 1024,
     TRUSTED_HOSTS=TRUSTED_HOSTS,
 )
@@ -578,8 +578,6 @@ def login_required(view):
         if admin is None or session.get("session_version") != admin["session_version"]:
             session.clear()
             return redirect(url_for("login"))
-        session.permanent = True
-        session.modified = True
         return view(*args, **kwargs)
 
     return wrapped_view
@@ -1082,7 +1080,7 @@ def login():
             db.execute("DELETE FROM login_attempts WHERE remote_addr = ?", (remote_addr,))
             db.commit()
             session.clear()
-            session.permanent = True
+            session.permanent = request.form.get("remember_me") == "1"
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
             session["session_version"] = admin["session_version"]
