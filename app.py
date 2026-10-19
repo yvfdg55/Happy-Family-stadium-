@@ -194,6 +194,20 @@ def safe_theme_color(settings, key):
     return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value or "") else DEFAULT_SETTINGS[key]
 
 
+def theme_css_version():
+    version = getattr(g, "theme_css_version", None)
+    if version is None:
+        settings = get_app_settings()
+        primary = safe_theme_color(settings, "primary_color")[1:]
+        secondary = safe_theme_color(settings, "secondary_color")[1:]
+        version = f"v2-{primary}-{secondary}"
+        g.theme_css_version = version
+    return version
+
+
+app.jinja_env.globals["theme_css_version"] = theme_css_version
+
+
 def clock_minutes(value):
     parsed = datetime.strptime(value, "%H:%M")
     return parsed.hour * 60 + parsed.minute

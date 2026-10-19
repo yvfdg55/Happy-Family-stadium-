@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'تعديل الحجز' if booking_id else 'حجز موعد' }} | Happy Family Resort</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=13) }}">
-  <link rel="stylesheet" href="{{ url_for('theme_css') }}">
+  <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/client-picker.js') }}" defer></script>
   {% include '_pwa_head.html' %}

@@ -88,6 +88,24 @@ def test_theme_css_uses_saved_colors_in_light_and_dark_modes(client):
     assert response.headers["Cache-Control"] == "no-store"
 
 
+def test_theme_css_url_tracks_saved_colors(client):
+    with stadium.app.app_context():
+        db = stadium.get_db()
+        db.execute("UPDATE app_settings SET setting_value='#123456' WHERE setting_key='primary_color'")
+        db.execute("UPDATE app_settings SET setting_value='#654321' WHERE setting_key='secondary_color'")
+        db.commit()
+    first_page = client.get("/login").get_data(as_text=True)
+    assert "/theme.css?v=v2-123456-654321" in first_page
+
+    with stadium.app.app_context():
+        db = stadium.get_db()
+        db.execute("UPDATE app_settings SET setting_value='#aabbcc' WHERE setting_key='primary_color'")
+        db.execute("UPDATE app_settings SET setting_value='#ddeeff' WHERE setting_key='secondary_color'")
+        db.commit()
+    second_page = client.get("/login").get_data(as_text=True)
+    assert "/theme.css?v=v2-aabbcc-ddeeff" in second_page
+
+
 def test_root_and_admin_authentication(client):
     assert client.get("/").headers["Location"].endswith("/login")
     for path in ["/admin", "/admin/account", "/admin/settings", "/admin/reports", "/admin/booking", "/admin/booking/hours", "/admin/bookings/new", "/admin/recurring-bookings/new", "/admin/expenses", "/admin/income", "/admin/clients", "/admin/clients/new"]:
