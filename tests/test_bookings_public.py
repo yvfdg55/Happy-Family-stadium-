@@ -79,6 +79,43 @@ def test_cancel_missing_or_cancelled_and_payment_routes_are_safe(client):
     assert client.get("/admin/bookings/9999/payments").status_code==302
 
 
+def test_hard_delete_booking_removes_payments_and_is_available_for_cancelled_records(client):
+    login_as_admin(client)
+    customer=add_client(name="حذف حجز فردي")
+    booking_id=insert_booking(customer,status="cancelled")
+    with stadium.app.app_context():
+        db=stadium.get_db()
+        db.execute("INSERT INTO booking_payments (booking_id,amount) VALUES (?,25)",(booking_id,))
+        db.commit()
+
+    detail=client.get(f"/admin/clients/{customer}")
+    assert detail.status_code==200
+    assert "حذف الحجز نهائيًا" in detail.get_data(as_text=True)
+    payment_page=client.get(f"/admin/bookings/{booking_id}/payments")
+    assert payment_page.status_code==200
+    assert "حذف الحجز نهائيًا" in payment_page.get_data(as_text=True)
+
+    response=post_form(client,f"/admin/bookings/{booking_id}/delete")
+    assert response.status_code==302
+    assert db_query("SELECT id FROM bookings WHERE id=?",(booking_id,))==[]
+    assert db_query("SELECT id FROM booking_payments WHERE booking_id=?",(booking_id,))==[]
+    assert "تم حذف الحجز نهائيًا" in client.get(response.headers["Location"]).get_data(as_text=True)
+
+
+def test_booking_delete_requires_login_csrf_and_handles_missing_booking(client):
+    assert client.post("/admin/bookings/9999/delete").status_code==302
+    login_as_admin(client)
+    customer=add_client()
+    booking_id=insert_booking(customer)
+    missing_csrf=client.post(f"/admin/bookings/{booking_id}/delete",data={})
+    assert missing_csrf.status_code==302
+    assert db_query("SELECT id FROM bookings WHERE id=?",(booking_id,))
+    login_as_admin(client)
+    missing=post_form(client,"/admin/bookings/9999/delete")
+    assert missing.status_code==302
+    assert "سبق حذفه" in client.get(missing.headers["Location"]).get_data(as_text=True)
+
+
 @pytest.mark.parametrize("amount",["0","-5","abc","","2.5"])
 def test_payment_rejects_invalid_amount(client,amount):
     login_as_admin(client); customer=add_client(); booking_id=insert_booking(customer)

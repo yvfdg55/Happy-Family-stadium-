@@ -71,7 +71,7 @@ def test_init_db_seeds_full_schema_defaults_and_admin(fresh_db):
     assert settings["secondary_color"] == "#ff0000"
     assert db_query("SELECT username, session_version FROM admins") == [{"username": "qa-admin", "session_version": 0}]
     tables = {r["name"] for r in db_query("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"admins", "login_attempts", "clients", "bookings", "booking_payments", "recurring_booking_rules", "recurring_deposit_transactions", "expenses", "other_income", "app_settings"} <= tables
+    assert {"admins", "login_attempts", "clients", "bookings", "booking_payments", "recurring_booking_rules", "recurring_booking_exceptions", "recurring_deposit_transactions", "expenses", "other_income", "app_settings"} <= tables
 
 
 def test_theme_css_uses_saved_colors_in_light_and_dark_modes(client):

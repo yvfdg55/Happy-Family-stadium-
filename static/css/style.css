@@ -243,6 +243,8 @@ button.secondary:hover, .button-link.secondary:hover { background: #e8edd1; }
   margin-bottom: 1.25rem;
 }
 .page-header .button-link { flex: 0 0 auto; margin-top: 0; }
+.booking-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.booking-header-actions .button-link, .booking-header-actions button { flex: 0 0 auto; width: auto; margin-top: 0; }
 .schedule-meta {
   margin-bottom: 1.25rem;
   padding: .8rem 1rem;

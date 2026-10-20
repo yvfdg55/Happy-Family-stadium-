@@ -91,6 +91,11 @@
         {% endfor %}
       </div>
     </section>
+    <form method="post" action="{{ url_for('booking_delete', booking_id=booking['id']) }}"
+          onsubmit="return confirm('سيُحذف هذا الحجز نهائيًا مع دفعاته وحركات العربون المرتبطة بهذا الموعد. لا يمكن التراجع. هل تريد المتابعة؟');">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <button class="danger" type="submit">حذف الحجز نهائيًا</button>
+    </form>
   </main>
   <button class="theme-toggle" data-theme-toggle type="button" aria-label="تبديل الوضع" aria-pressed="false"></button>
 </body>

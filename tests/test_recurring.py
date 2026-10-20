@@ -291,7 +291,11 @@ def test_recurring_occurrence_supports_post_booking_installments(client):
     edit_page = client.get(edit_url)
     assert edit_page.status_code == 200
     edit_html = edit_page.get_data(as_text=True)
-    assert payment_url in edit_html and "الدفعات" in edit_html
+    edit_header = edit_html.split('<header class="page-header">', 1)[1].split("</header>", 1)[0]
+    assert payment_url in edit_header and "الدفعات" in edit_header
+    assert "العودة لساعات الحجز" in edit_header and 'form="cancel-booking"' in edit_header
+    assert "إلغاء هذه المرة" in edit_header
+    assert "إلغاء هذه المرة" not in edit_html.split('<div class="booking-actions">', 1)[1].split("</div>", 1)[0]
     assert "استخدم رابط «الدفعات» أعلى الصفحة" in edit_html
     routes = json.loads((Path(stadium.app.root_path) / "manus-routes.json").read_text())
     assert {"path": "/admin/recurring-bookings/:rule_id/payments", "title": "دفعات المواعيد المتكررة"} in routes["routes"]
@@ -414,11 +418,11 @@ def test_hard_delete_unpaid_weekly_rule_removes_its_occurrences_only(client):
     assert db_query("SELECT id FROM bookings WHERE weekly_rule_id=?",(rule_id,)) == []
     assert len(db_query("SELECT id FROM bookings WHERE weekly_rule_id IS NULL"))==1
     confirmation=client.get(response.headers["Location"]).get_data(as_text=True)
-    assert "تم حذف الحجز الأسبوعي نهائيًا" in confirmation
+    assert "تم حذف السلسلة الأسبوعية نهائيًا" in confirmation
 
 
 @pytest.mark.parametrize("history_type",["booking_payment","deposit_transaction"])
-def test_hard_delete_is_blocked_when_weekly_series_has_financial_history(client,history_type):
+def test_hard_delete_weekly_series_removes_all_related_financial_history(client,history_type):
     login_as_admin(client)
     customer=add_client(name=f"حساب {history_type}")
     deposit=75 if history_type=="deposit_transaction" else 0
@@ -430,14 +434,18 @@ def test_hard_delete_is_blocked_when_weekly_series_has_financial_history(client,
             db=stadium.get_db(); db.execute("INSERT INTO booking_payments (booking_id,amount) VALUES (?,10)",(booking_id,)); db.commit()
     with stadium.app.app_context():
         rules=stadium.get_recurring_booking_rules()
-    assert rules[0]["can_hard_delete"] is False
+    assert rules[0]["has_financial_history"] is True
+    page=client.get("/admin/recurring-bookings/new").get_data(as_text=True)
+    assert "حذف السلسلة وكل مواعيدها" in page
+    assert "يوجد سجل مالي سيُحذف نهائيًا مع السلسلة." in page
     response=post_form(client,f"/admin/recurring-bookings/{rule_id}/delete")
     assert response.status_code==302
-    assert len(db_query("SELECT id FROM recurring_booking_rules WHERE id=?",(rule_id,)))==1
-    assert len(db_query("SELECT id FROM bookings WHERE weekly_rule_id=?",(rule_id,)))==52
+    assert db_query("SELECT id FROM recurring_booking_rules WHERE id=?",(rule_id,))==[]
+    assert db_query("SELECT id FROM bookings WHERE weekly_rule_id=?",(rule_id,))==[]
+    assert db_query("SELECT id FROM booking_payments")==[]
+    assert db_query("SELECT id FROM recurring_deposit_transactions WHERE rule_id=?",(rule_id,))==[]
     message=client.get(response.headers["Location"]).get_data(as_text=True)
-    assert "مرتبطة بدفعات أو حركات عربون محفوظة" in message
-    assert "حذفها مقيد بسجل مالي" in message
+    assert "مع 52 موعدًا وسجلات دفعاتها وحركات عربونها المرتبطة" in message
 
 
 def test_weekly_delete_requires_login_and_csrf_and_handles_missing_rule(client):
@@ -455,3 +463,37 @@ def test_weekly_delete_requires_login_and_csrf_and_handles_missing_rule(client):
     missing=post_form(client,"/admin/recurring-bookings/999/delete")
     assert missing.status_code==302
     assert "سبق حذفه" in client.get(missing.headers["Location"]).get_data(as_text=True)
+
+
+def test_delete_single_weekly_occurrence_removes_its_financial_history_and_prevents_regeneration(client):
+    login_as_admin(client)
+    customer=add_client(name="حذف مناسبة أسبوعية")
+    post_form(client,"/admin/recurring-bookings/new",recurring_payload(customer,deposit=75))
+    rule_id=db_query("SELECT id FROM recurring_booking_rules")[0]["id"]
+    occurrence=db_query(
+        "SELECT id, booking_date FROM bookings WHERE weekly_rule_id=? ORDER BY booking_date LIMIT 1",
+        (rule_id,),
+    )[0]
+    with stadium.app.app_context():
+        db=stadium.get_db()
+        db.execute("INSERT INTO booking_payments (booking_id,amount) VALUES (?,10)",(occurrence["id"],))
+        db.execute(
+            "INSERT INTO recurring_deposit_transactions (rule_id,booking_id,transaction_type,amount,note) VALUES (?,?,'refund',5,'اختبار')",
+            (rule_id,occurrence["id"]),
+        )
+        db.commit()
+
+    response=post_form(client,f"/admin/bookings/{occurrence['id']}/delete")
+    assert response.status_code==302
+    assert db_query("SELECT id FROM bookings WHERE id=?",(occurrence["id"],))==[]
+    assert db_query("SELECT id FROM booking_payments WHERE booking_id=?",(occurrence["id"],))==[]
+    assert db_query("SELECT id FROM recurring_deposit_transactions WHERE booking_id=?",(occurrence["id"],))==[]
+    # The rule-level collection remains, while the one-time deleted date is excluded from future generation.
+    assert len(db_query("SELECT id FROM recurring_deposit_transactions WHERE rule_id=? AND booking_id IS NULL",(rule_id,)))==1
+    with stadium.app.app_context():
+        db=stadium.get_db()
+        assert stadium.materialize_recurring_rule(db,rule_id)==0
+    assert db_query(
+        "SELECT id FROM bookings WHERE weekly_rule_id=? AND booking_date=?",
+        (rule_id,occurrence["booking_date"]),
+    )==[]

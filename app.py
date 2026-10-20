@@ -488,6 +488,17 @@ def init_db():
     )
     db.execute(
         """
+        CREATE TABLE IF NOT EXISTS recurring_booking_exceptions (
+            rule_id INTEGER NOT NULL,
+            booking_date VARCHAR(10) NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (rule_id, booking_date),
+            FOREIGN KEY (rule_id) REFERENCES recurring_booking_rules(id) ON DELETE RESTRICT
+        )
+        """
+    )
+    db.execute(
+        """
         CREATE TABLE IF NOT EXISTS expenses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             amount INTEGER NOT NULL CHECK (amount > 0),
@@ -1869,6 +1880,12 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
     created = 0
     for week in range(weeks):
         booking_date = first_occurrence + timedelta(days=week * 7)
+        deleted_occurrence = db.execute(
+            "SELECT 1 FROM recurring_booking_exceptions WHERE rule_id = ? AND booking_date = ?",
+            (rule_id, booking_date.isoformat()),
+        ).fetchone()
+        if deleted_occurrence:
+            continue
         existing_rule_booking = db.execute(
             "SELECT id FROM bookings WHERE weekly_rule_id = ? AND booking_date = ?",
             (rule_id, booking_date.isoformat()),
@@ -1934,7 +1951,9 @@ def get_recurring_booking_rules(client_filter="", rule_status=""):
     for row in rows:
         rule = dict(row)
         rule["weekday_name"] = weekday_names[rule["weekday"]]
-        rule["can_hard_delete"] = not rule["payment_history_count"] and not rule["deposit_history_count"]
+        rule["has_financial_history"] = bool(
+            rule["payment_history_count"] or rule["deposit_history_count"]
+        )
         rule["conflict_message"] = recurring_rule_conflict_message(
             db, rule, exclude_rule_id=rule["id"], settings=settings
         )
@@ -2206,43 +2225,32 @@ def recurring_booking_delete(rule_id):
         flash("الحجز الأسبوعي غير موجود أو سبق حذفه.", "error")
         return redirect_to_recurring_booking_list()
 
-    has_booking_payments = db.execute(
-        """
-        SELECT 1 FROM booking_payments AS p
-        JOIN bookings AS b ON b.id = p.booking_id
-        WHERE b.weekly_rule_id = ? LIMIT 1
-        """,
-        (rule_id,),
-    ).fetchone()
-    has_deposit_history = db.execute(
-        """
-        SELECT 1 FROM recurring_deposit_transactions
-        WHERE rule_id = ? OR booking_id IN
-            (SELECT id FROM bookings WHERE weekly_rule_id = ?)
-        LIMIT 1
-        """,
-        (rule_id, rule_id),
-    ).fetchone()
-    if has_booking_payments or has_deposit_history:
-        db.rollback()
-        flash(
-            "تعذر الحذف النهائي لأن السلسلة مرتبطة بدفعات أو حركات عربون محفوظة. أوقف السلسلة بدلًا من حذف سجلها المالي.",
-            "error",
-        )
-        return redirect_to_recurring_booking_list()
-
     deleted_count = db.execute(
         "SELECT COUNT(*) FROM bookings WHERE weekly_rule_id = ?", (rule_id,)
     ).fetchone()[0]
     try:
+        db.execute(
+            "DELETE FROM booking_payments WHERE booking_id IN "
+            "(SELECT id FROM bookings WHERE weekly_rule_id = ?)",
+            (rule_id,),
+        )
+        db.execute(
+            "DELETE FROM recurring_deposit_transactions WHERE rule_id = ? OR booking_id IN "
+            "(SELECT id FROM bookings WHERE weekly_rule_id = ?)",
+            (rule_id, rule_id),
+        )
         db.execute("DELETE FROM bookings WHERE weekly_rule_id = ?", (rule_id,))
+        db.execute("DELETE FROM recurring_booking_exceptions WHERE rule_id = ?", (rule_id,))
         db.execute("DELETE FROM recurring_booking_rules WHERE id = ?", (rule_id,))
         db.commit()
     except (sqlite3.IntegrityError, MySQLIntegrityError):
         db.rollback()
-        flash("تعذر الحذف لأن هناك سجلًا مرتبطًا بهذه السلسلة؛ لم تُحذف أي بيانات.", "error")
+        flash("تعذر حذف السلسلة؛ لم تُحذف أي بيانات.", "error")
         return redirect_to_recurring_booking_list()
-    flash(f"تم حذف الحجز الأسبوعي نهائيًا وحذف {deleted_count} موعدًا مرتبطًا به.", "success")
+    flash(
+        f"تم حذف السلسلة الأسبوعية نهائيًا مع {deleted_count} موعدًا وسجلات دفعاتها وحركات عربونها المرتبطة.",
+        "success",
+    )
     return redirect_to_recurring_booking_list()
 
 
@@ -2402,6 +2410,42 @@ def booking_cancel(booking_id):
         raise
     flash("تم إلغاء الحجز وإتاحة وقته مجددًا.", "success")
     return redirect(url_for("booking_hours", date=booking["booking_date"]))
+
+
+@app.route("/admin/bookings/<int:booking_id>/delete", methods=["POST"])
+@login_required
+def booking_delete(booking_id):
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    booking = db.execute(
+        "SELECT id, booking_date, weekly_rule_id FROM bookings WHERE id = ?",
+        (booking_id,),
+    ).fetchone()
+    if booking is None:
+        db.rollback()
+        flash("الحجز غير موجود أو سبق حذفه.", "error")
+        return redirect(url_for("booking_screen"))
+
+    try:
+        weekly_rule_id = booking["weekly_rule_id"]
+        if weekly_rule_id is not None and db.execute(
+            "SELECT id FROM recurring_booking_rules WHERE id = ?", (weekly_rule_id,)
+        ).fetchone():
+            db.execute(
+                "INSERT OR IGNORE INTO recurring_booking_exceptions (rule_id, booking_date) VALUES (?, ?)",
+                (weekly_rule_id, booking["booking_date"]),
+            )
+        db.execute("DELETE FROM booking_payments WHERE booking_id = ?", (booking_id,))
+        db.execute("DELETE FROM recurring_deposit_transactions WHERE booking_id = ?", (booking_id,))
+        db.execute("DELETE FROM bookings WHERE id = ?", (booking_id,))
+        db.commit()
+    except (sqlite3.IntegrityError, MySQLIntegrityError):
+        db.rollback()
+        flash("تعذر حذف الحجز؛ لم تُحذف أي بيانات.", "error")
+        return redirect(url_for("booking_screen", date=booking["booking_date"]))
+
+    flash("تم حذف الحجز نهائيًا مع دفعاته وحركاته المالية المرتبطة بهذا الموعد.", "success")
+    return redirect(url_for("booking_screen", date=booking["booking_date"]))
 
 
 @app.route("/admin/bookings/<int:booking_id>/payments", methods=["GET", "POST"])
@@ -2751,7 +2795,7 @@ def client_detail(client_id):
     rows = db.execute(
         """
         SELECT b.id, b.booking_date, b.start_time, b.end_time, b.total,
-               b.duration_hours, b.status,
+               b.duration_hours, b.status, b.weekly_rule_id,
                COALESCE(p.paid, 0) AS paid
         FROM bookings AS b
         LEFT JOIN (

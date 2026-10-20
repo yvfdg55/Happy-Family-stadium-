@@ -100,7 +100,7 @@
       <div class="section-heading">
         <div>
           <h2 id="recurring-rules-title">الحجوزات الأسبوعية المسجلة</h2>
-          <p class="muted compact">ابحث باسم العميل أو رشّح السلاسل حسب الحالة. الحذف النهائي متاح فقط عند عدم وجود دفعات أو حركات عربون محفوظة.</p>
+          <p class="muted compact">ابحث باسم العميل أو رشّح السلاسل حسب الحالة. الحذف النهائي يزيل السلسلة ومواعيدها ودفعاتها وحركات العربون المرتبطة بها نهائيًا.</p>
         </div>
       </div>
       <form class="form-card recurring-rules-filter" method="get" action="{{ url_for('recurring_booking_new') }}">
@@ -132,6 +132,7 @@
                 <strong>{{ rule['client_name'] }} — {{ rule['weekday_name'] }}، {{ time_label(rule['start_time']) }}</strong>
                 <span>{{ rule['duration_hours'] }} ساعة · {{ rule['hourly_rate'] }} لكل ساعة · عربون {{ rule['deposit'] }}</span>
                 <span>{{ 'نشط' if rule['active'] else 'متوقف' }} · {{ rule['generated_count'] }} موعد محجوز مسبقًا</span>
+                {% if rule['has_financial_history'] %}<span class="recurring-conflict" role="note">يوجد سجل مالي سيُحذف نهائيًا مع السلسلة.</span>{% endif %}
                 {% if rule['conflict_message'] %}
                   <span class="recurring-conflict" role="alert">{{ rule['conflict_message'] }}</span>
                 {% endif %}
@@ -154,16 +155,12 @@
                     <button class="recurring-button small" type="submit">استئناف السلسلة</button>
                   </form>
                 {% endif %}
-                {% if rule['can_hard_delete'] %}
-                  <form method="post" action="{{ url_for('recurring_booking_delete', rule_id=rule['id']) }}" onsubmit="return confirm('سيتم حذف قاعدة التكرار وجميع المواعيد المرتبطة بها نهائيًا، ولا يمكن التراجع. هل تريد المتابعة؟');">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="client_filter" value="{{ client_filter }}">
-                    <input type="hidden" name="rule_status" value="{{ rule_status }}">
-                    <button class="danger small" type="submit">حذف نهائي</button>
-                  </form>
-                {% else %}
-                  <span class="recurring-delete-locked" title="توجد دفعات أو حركات عربون مرتبطة بالسلسلة">حذفها مقيد بسجل مالي</span>
-                {% endif %}
+                <form method="post" action="{{ url_for('recurring_booking_delete', rule_id=rule['id']) }}" onsubmit="return confirm('سيتم حذف السلسلة وجميع مواعيدها نهائيًا، بما فيها دفعات المواعيد وحركات العربون المرتبطة. لا يمكن التراجع. هل تريد المتابعة؟');">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="client_filter" value="{{ client_filter }}">
+                  <input type="hidden" name="rule_status" value="{{ rule_status }}">
+                  <button class="danger small" type="submit">حذف السلسلة وكل مواعيدها</button>
+                </form>
               </div>
             </li>
           {% endfor %}

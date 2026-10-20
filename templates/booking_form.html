@@ -18,10 +18,13 @@
         <p class="eyebrow">نظام إدارة الملعب</p>
         <h1>{{ 'تعديل الحجز' if booking_id else 'حجز موعد' }}</h1>
       </div>
-      <a class="button-link secondary" href="{{ url_for('booking_screen', date=form['booking_date']) }}">العودة لساعات الحجز</a>
-      {% if booking_id %}
-        <a class="button-link secondary" href="{{ url_for('booking_payments', booking_id=booking_id) }}">الدفعات</a>
-      {% endif %}
+      <div class="booking-header-actions">
+        <a class="button-link secondary" href="{{ url_for('booking_screen', date=form['booking_date']) }}">العودة لساعات الحجز</a>
+        {% if booking_id %}
+          <a class="button-link secondary" href="{{ url_for('booking_payments', booking_id=booking_id) }}">الدفعات</a>
+          <button class="danger small" type="submit" form="cancel-booking">{{ 'إلغاء هذه المرة' if weekly_rule_id else 'إلغاء الحجز' }}</button>
+        {% endif %}
+      </div>
     </header>
 
     {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
@@ -142,14 +145,17 @@
       <div class="booking-actions">
         <button type="submit" {% if not clients %}disabled{% endif %}>{{ 'حفظ التعديلات' if booking_id else 'إنشاء الحجز' }}</button>
         {% if booking_id %}
-          <button class="danger" type="submit" form="cancel-booking">إلغاء الحجز</button>
+          <button class="danger" type="submit" form="delete-booking">حذف نهائي</button>
         {% endif %}
       </div>
     </form>
 
     {% if booking_id %}
       <form id="cancel-booking" method="post" action="{{ url_for('booking_cancel', booking_id=booking_id) }}"
-            onsubmit="return confirm('هل تريد إلغاء هذا الحجز؟');">
+            onsubmit="return confirm('{{ 'هل تريد إلغاء هذه المناسبة فقط؟ ستبقى بقية السلسلة الأسبوعية دون تغيير.' if weekly_rule_id else 'هل تريد إلغاء هذا الحجز؟' }}');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"></form>
+      <form id="delete-booking" method="post" action="{{ url_for('booking_delete', booking_id=booking_id) }}"
+            onsubmit="return confirm('سيُحذف هذا الحجز نهائيًا مع جميع دفعاته وحركاته المالية المرتبطة بهذا الموعد. لا يمكن التراجع. هل تريد المتابعة؟');">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"></form>
     {% endif %}
   </main>

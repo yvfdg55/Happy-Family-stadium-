@@ -65,6 +65,11 @@
               <div><span>المدفوع</span><strong>{{ '{:,}'.format(booking['paid']) }}</strong></div>
               <div><span>المتبقي</span><strong>{{ '{:,}'.format(booking['remaining']) }}</strong></div>
             </div>
+            <form method="post" action="{{ url_for('booking_delete', booking_id=booking['id']) }}"
+                  onsubmit="return confirm('سيُحذف هذا الحجز نهائيًا مع جميع دفعاته وحركاته المالية المرتبطة بهذا الموعد. لا يمكن التراجع. هل تريد المتابعة؟');">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+              <button class="danger small" type="submit">حذف الحجز نهائيًا</button>
+            </form>
           </article>
         {% else %}
           <div class="empty-state"><p>لا توجد حجوزات مسجلة لهذا العميل.</p></div>
