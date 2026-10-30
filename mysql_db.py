@@ -1,43 +1,11 @@
 """Small MySQL compatibility layer for the application's sqlite-style DB API."""
 from __future__ import annotations
 
-import hashlib
-import os
 import re
-import threading
 from urllib.parse import urlparse, unquote
 
 import mysql.connector
 from mysql.connector import IntegrityError
-from mysql.connector.pooling import MySQLConnectionPool
-
-
-_MYSQL_POOL_SIZE = 4  # Matches the maximum four request threads in each Gunicorn worker.
-_connection_pools = {}
-_pool_lock = threading.Lock()
-
-
-def _connection_pool(dsn, parsed):
-    """Return a bounded pool scoped to the current worker process and DSN."""
-    dsn_fingerprint = hashlib.sha256(dsn.encode("utf-8")).hexdigest()
-    key = (os.getpid(), dsn_fingerprint)
-    with _pool_lock:
-        pool = _connection_pools.get(key)
-        if pool is None:
-            pool = MySQLConnectionPool(
-                pool_name=f"stadium_{os.getpid()}_{dsn_fingerprint[:12]}",
-                pool_size=_MYSQL_POOL_SIZE,
-                pool_reset_session=True,
-                host=parsed.hostname,
-                port=parsed.port or 3306,
-                user=unquote(parsed.username or ""),
-                password=unquote(parsed.password or ""),
-                database=(parsed.path or "/").lstrip("/") or None,
-                ssl_disabled=False,
-                autocommit=False,
-            )
-            _connection_pools[key] = pool
-        return pool
 
 
 class Row(dict):
@@ -83,7 +51,15 @@ class Connection:
         parsed = urlparse(dsn)
         if parsed.scheme not in {"mysql", "mysql+mysqlconnector"}:
             raise RuntimeError("DATABASE_URL must be a mysql:// DSN for production.")
-        self.raw = _connection_pool(dsn, parsed).get_connection()
+        self.raw = mysql.connector.connect(
+            host=parsed.hostname,
+            port=parsed.port or 3306,
+            user=unquote(parsed.username or ""),
+            password=unquote(parsed.password or ""),
+            database=(parsed.path or "/").lstrip("/") or None,
+            ssl_disabled=False,
+            autocommit=False,
+        )
 
     def _translate(self, sql):
         text = sql.strip()

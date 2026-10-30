@@ -766,103 +766,26 @@ def get_finance_summary(start_date, end_date):
 
 def get_dashboard_performance(stadium_today, settings):
     """Build a compact seven-day performance series from the existing reports."""
-    """Build the seven-day dashboard from three grouped queries, not per-day reports."""
     _cycle_start_minutes, window_minutes = work_window(settings)
-    start_date = (stadium_today - timedelta(days=6)).isoformat()
-    end_date = stadium_today.isoformat()
-    db = get_db()
-    booking_rows = db.execute(
-        """
-        SELECT b.booking_date,
-               COUNT(*) AS booking_count,
-               COALESCE(SUM(COALESCE(p.paid, 0)), 0) AS total_paid,
-               COALESCE(SUM(b.total - COALESCE(p.paid, 0)), 0) AS total_remaining,
-               COALESCE(SUM(b.duration_hours), 0) AS booked_hours
-        FROM bookings AS b
-        LEFT JOIN (
-            SELECT p.booking_id, SUM(p.amount) AS paid
-            FROM booking_payments AS p
-            JOIN bookings AS paid_booking ON paid_booking.id = p.booking_id
-            WHERE paid_booking.status = 'active'
-              AND paid_booking.booking_date >= ?
-              AND paid_booking.booking_date <= ?
-            GROUP BY p.booking_id
-        ) AS p ON p.booking_id = b.id
-        WHERE b.status = 'active'
-          AND b.booking_date >= ?
-          AND b.booking_date <= ?
-        GROUP BY b.booking_date
-        """,
-        (start_date, end_date, start_date, end_date),
-    ).fetchall()
-    income_rows = db.execute(
-        """
-        SELECT income_date, COALESCE(SUM(amount), 0) AS total
-        FROM other_income
-        WHERE income_date >= ? AND income_date <= ?
-        GROUP BY income_date
-        """,
-        (start_date, end_date),
-    ).fetchall()
-    expense_rows = db.execute(
-        """
-        SELECT expense_date, COALESCE(SUM(amount), 0) AS total
-        FROM expenses
-        WHERE expense_date >= ? AND expense_date <= ?
-        GROUP BY expense_date
-        """,
-        (start_date, end_date),
-    ).fetchall()
-
     series = []
     for offset in range(6, -1, -1):
         day = stadium_today - timedelta(days=offset)
         day_key = day.isoformat()
+        finance = get_finance_summary(day_key, day_key)
+        summary = get_booking_report_summary(day_key, day_key)
         series.append({
             "date": day_key,
             "label": day.strftime("%d/%m"),
-            "income": 0,
-            "booking_income": 0,
-            "other_income": 0,
-            "expenses": 0,
-            "booking_count": 0,
-            "total_paid": 0,
-            "total_remaining": 0,
-            "booked_hours": 0,
-            "available_hours": window_minutes // 60,
+            "income": finance["total_income"],
+            "booked_hours": summary["booked_hours"],
+            "available_hours": max(0, window_minutes // 60 - summary["booked_hours"]),
         })
-    series_by_date = {item["date"]: item for item in series}
-    for row in booking_rows:
-        item = series_by_date[row["booking_date"]]
-        item.update({
-            "booking_income": int(row["total_paid"] or 0),
-            "booking_count": int(row["booking_count"] or 0),
-            "total_paid": int(row["total_paid"] or 0),
-            "total_remaining": int(row["total_remaining"] or 0),
-            "booked_hours": int(row["booked_hours"] or 0),
-        })
-        item["available_hours"] = max(
-            0, window_minutes // 60 - item["booked_hours"]
-        )
-    for row in income_rows:
-        series_by_date[row["income_date"]]["other_income"] = int(row["total"] or 0)
-    for row in expense_rows:
-        series_by_date[row["expense_date"]]["expenses"] = int(row["total"] or 0)
-    for item in series:
-        item["income"] = item["booking_income"] + item["other_income"]
     max_income = max((item["income"] for item in series), default=0)
     for item in series:
         item["bar_percent"] = round(item["income"] / max_income * 100) if max_income else 0
     today_summary = series[-1]
     total_hours = today_summary["booked_hours"] + today_summary["available_hours"]
     occupancy_percent = round(today_summary["booked_hours"] / total_hours * 100) if total_hours else 0
-    today_finance = {
-        "booking_income": today_summary["booking_income"],
-        "other_income": today_summary["other_income"],
-        "total_income": today_summary["income"],
-        "expenses": today_summary["expenses"],
-        "net_income": today_summary["income"] - today_summary["expenses"],
-    }
     return {
         "series": series,
         "max_income": max_income,
@@ -870,8 +793,6 @@ def get_dashboard_performance(stadium_today, settings):
         "today_booked_hours": today_summary["booked_hours"],
         "today_available_hours": today_summary["available_hours"],
         "window_hours": window_minutes // 60,
-        "today_summary": today_summary,
-        "today_finance": today_finance,
     }
 
 
@@ -1208,6 +1129,8 @@ def admin_home():
     settings = get_app_settings()
     today_date = stadium_business_date(settings=settings)
     today = today_date.isoformat()
+    booking_summary = get_booking_report_summary(today, today)
+    finance_summary = get_finance_summary(today, today)
     cycle_start_minutes, window_minutes = work_window(settings)
     current_time = app_now()
     current_minutes = current_time.hour * 60 + current_time.minute
@@ -1241,25 +1164,23 @@ def admin_home():
         item["offset"] = cycle_offset(item["start_time"], cycle_start_minutes)
         upcoming.append(item)
     upcoming.sort(key=lambda item: (item["booking_date"], item["offset"]))
-    dashboard_performance = get_dashboard_performance(today_date, settings)
-    today_summary = dashboard_performance["today_summary"]
-    dashboard_finance = dashboard_performance["today_finance"]
     dashboard_stats = {
-        "booking_income": today_summary["total_paid"],
-        "booking_count": today_summary["booking_count"],
-        "occupied_hours": today_summary["booked_hours"],
-        "available_hours": max(0, window_minutes // 60 - today_summary["booked_hours"]),
-        "paid": today_summary["total_paid"],
-        "remaining": today_summary["total_remaining"],
-        "expenses": dashboard_finance["expenses"],
-        "net_income": dashboard_finance["net_income"],
+        "booking_income": booking_summary["total_paid"],
+        "booking_count": booking_summary["booking_count"],
+        "occupied_hours": booking_summary["booked_hours"],
+        "available_hours": max(0, window_minutes // 60 - booking_summary["booked_hours"]),
+        "paid": booking_summary["total_paid"],
+        "remaining": booking_summary["total_remaining"],
+        "expenses": finance_summary["expenses"],
+        "net_income": finance_summary["net_income"],
     }
+    dashboard_performance = get_dashboard_performance(today_date, settings)
     return render_template(
         "admin_home.html", username=session.get("admin_username"),
         venue_name=settings["venue_name"],
         dashboard_date=today,
         current_time=current_time.strftime("%H:%M"),
-        dashboard_finance=dashboard_finance,
+        dashboard_finance=get_finance_summary(today, today),
         dashboard_stats=dashboard_stats,
         dashboard_performance=dashboard_performance,
         current_booking=current_booking,

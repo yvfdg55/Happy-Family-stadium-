@@ -5,7 +5,6 @@ import pytest
 from conftest import db_query, login_as_admin, post_form
 
 import app as stadium
-import mysql_db
 from mysql_db import Connection as MySQLConnection
 
 
@@ -18,44 +17,6 @@ def test_settings_upsert_translates_to_mysql_syntax():
     assert params is None
     assert "VALUES (%s, %s)" in query
     assert "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)" in query
-
-
-def test_mysql_connections_reuse_a_bounded_worker_pool(monkeypatch):
-    pools = []
-
-    class FakeRawConnection:
-        closed = 0
-
-        def close(self):
-            self.closed += 1
-
-    class FakePool:
-        def __init__(self, **kwargs):
-            self.kwargs = kwargs
-            self.borrowed = []
-            pools.append(self)
-
-        def get_connection(self):
-            raw = FakeRawConnection()
-            self.borrowed.append(raw)
-            return raw
-
-    monkeypatch.setattr(mysql_db, "MySQLConnectionPool", FakePool)
-    monkeypatch.setattr(mysql_db, "_connection_pools", {})
-    dsn = "mysql://test_user:never-log-this%40value@db.example:3306/stadium"
-
-    first = MySQLConnection(dsn)
-    first_raw = first.raw
-    first.close()
-    second = MySQLConnection(dsn)
-
-    assert len(pools) == 1
-    assert len(pools[0].borrowed) == 2
-    assert first_raw.closed == 1
-    assert pools[0].kwargs["pool_size"] == 4
-    assert pools[0].kwargs["pool_reset_session"] is True
-    assert dsn not in pools[0].kwargs["pool_name"]
-    second.close()
 
 
 @pytest.mark.parametrize("minute", range(1440))
