@@ -1707,9 +1707,10 @@ def public_schedule():
         policy_error=None,
         **page_context,
         slots=build_public_slots(selected_day, settings),
-    )
+        )
 
 
+@app.route("/admin/bookings", methods=["GET"])
 @app.route("/admin/booking", methods=["GET"])
 @login_required
 def booking_screen():

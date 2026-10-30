@@ -115,6 +115,17 @@ def test_root_and_admin_authentication(client):
         assert response.status_code == 302 and response.headers["Location"].endswith("/login")
 
 
+def test_admin_booking_plural_alias_is_protected_and_opens_calendar(client):
+    anonymous = client.get("/admin/bookings")
+    assert anonymous.status_code == 302
+    assert anonymous.headers["Location"].endswith("/login")
+
+    login_as_admin(client)
+    response = client.get("/admin/bookings")
+    assert response.status_code == 200
+    assert "الحجوزات" in response.get_data(as_text=True)
+
+
 def test_security_headers_and_csrf(client):
     response = client.get("/login")
     assert response.headers["X-Content-Type-Options"] == "nosniff"
