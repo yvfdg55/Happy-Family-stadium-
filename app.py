@@ -1895,6 +1895,8 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
     ).fetchone()
     if rule is None:
         return 0
+    if weeks <= 0:
+        return 0
     if not 0 <= rule["hourly_rate"] <= MAX_FINANCIAL_AMOUNT:
         raise ValueError("سعر قاعدة الحجز الأسبوعي خارج الحد المسموح؛ صحّح السعر من الإعدادات.")
     recurring_total = rule["hourly_rate"] * rule["duration_hours"]
@@ -1907,27 +1909,45 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
         return 0
     end_time = format_clock(clock_minutes(rule["start_time"]) + rule["duration_hours"] * 60)
     first_occurrence = next_recurring_occurrence_date(rule["weekday"], rule["start_time"], settings)
-    created = 0
-    for week in range(weeks):
-        booking_date = first_occurrence + timedelta(days=week * 7)
-        deleted_occurrence = db.execute(
-            "SELECT 1 FROM recurring_booking_exceptions WHERE rule_id = ? AND booking_date = ?",
-            (rule_id, booking_date.isoformat()),
-        ).fetchone()
-        if deleted_occurrence:
-            continue
-        existing_rule_booking = db.execute(
-            "SELECT id FROM bookings WHERE weekly_rule_id = ? AND booking_date = ?",
-            (rule_id, booking_date.isoformat()),
-        ).fetchone()
-        if existing_rule_booking:
-            continue
-        new_end = start_offset + rule["duration_hours"] * 60
-        conflict = False
+    occurrence_dates = [
+        (first_occurrence + timedelta(days=week * 7)).isoformat()
+        for week in range(weeks)
+    ]
+    date_placeholders = ", ".join("?" for _ in occurrence_dates)
+    parameters = (rule_id, *occurrence_dates)
+    deleted_dates = {
+        row["booking_date"]
         for row in db.execute(
-            "SELECT start_time, duration_hours FROM bookings WHERE booking_date = ? AND status = 'active'",
-            (booking_date.isoformat(),),
-        ).fetchall():
+            "SELECT booking_date FROM recurring_booking_exceptions "
+            f"WHERE rule_id = ? AND booking_date IN ({date_placeholders})",
+            parameters,
+        ).fetchall()
+    }
+    existing_dates = {
+        row["booking_date"]
+        for row in db.execute(
+            "SELECT booking_date FROM bookings "
+            f"WHERE weekly_rule_id = ? AND booking_date IN ({date_placeholders})",
+            parameters,
+        ).fetchall()
+    }
+    bookings_by_date = {}
+    for row in db.execute(
+        "SELECT booking_date, start_time, duration_hours FROM bookings "
+        f"WHERE status = 'active' AND booking_date IN ({date_placeholders})",
+        occurrence_dates,
+    ).fetchall():
+        bookings_by_date.setdefault(row["booking_date"], []).append(row)
+
+    created = 0
+    new_end = start_offset + rule["duration_hours"] * 60
+    for booking_date in occurrence_dates:
+        if booking_date in deleted_dates:
+            continue
+        if booking_date in existing_dates:
+            continue
+        conflict = False
+        for row in bookings_by_date.get(booking_date, ()):
             old_start = cycle_offset(row["start_time"], cycle_start_minutes)
             old_end = old_start + row["duration_hours"] * 60
             if start_offset < old_end and new_end > old_start:
@@ -1943,7 +1963,7 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'recurring', ?)
             """,
             (
-                rule["client_id"], booking_date.isoformat(), rule["start_time"], end_time,
+                rule["client_id"], booking_date, rule["start_time"], end_time,
                 rule["hourly_rate"], rule["duration_hours"],
                 recurring_total, rule["notes"], rule_id,
             ),
