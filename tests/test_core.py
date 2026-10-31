@@ -112,13 +112,13 @@ def test_root_and_admin_authentication(client):
     assert client.get("/").headers["Location"].endswith("/login")
     for path in ["/admin", "/admin/account", "/admin/settings", "/admin/reports", "/admin/booking", "/admin/booking/hours", "/admin/bookings/new", "/admin/recurring-bookings/new", "/admin/expenses", "/admin/income", "/admin/clients", "/admin/clients/new"]:
         response = client.get(path)
-        assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+        assert response.status_code == 302 and response.headers["Location"].split("?", 1)[0] == "/login"
 
 
 def test_admin_booking_plural_alias_is_protected_and_opens_calendar(client):
     anonymous = client.get("/admin/bookings")
     assert anonymous.status_code == 302
-    assert anonymous.headers["Location"].endswith("/login")
+    assert anonymous.headers["Location"].split("?", 1)[0] == "/login"
 
     login_as_admin(client)
     response = client.get("/admin/bookings")
@@ -209,6 +209,36 @@ def test_login_success_failures_and_throttle(client):
     good = post_form(client, "/login", {"username": "qa-admin", "password": "QA-only-password-2026-do-not-reuse"})
     assert good.status_code == 302 and good.headers["Location"].endswith("/admin")
     assert db_query("SELECT * FROM login_attempts") == []
+
+
+def test_login_returns_to_requested_bookings_page(client):
+    requested_url = "/admin/bookings?range=previous"
+    anonymous = client.get(requested_url)
+    assert anonymous.status_code == 302
+    login_page = client.get(anonymous.headers["Location"])
+    assert login_page.status_code == 200
+    assert 'name="next" value="/admin/bookings?range=previous"' in login_page.get_data(as_text=True)
+
+    logged_in = post_form(client, "/login", {
+        "username": "qa-admin",
+        "password": "QA-only-password-2026-do-not-reuse",
+        "next": requested_url,
+    })
+    assert logged_in.status_code == 302
+    assert logged_in.headers["Location"] == requested_url
+    assert client.get(requested_url).status_code == 200
+
+
+@pytest.mark.parametrize("target", ["https://example.test", "//example.test", "/\\example.test"])
+def test_login_rejects_unsafe_return_destination(client, target):
+    client.get("/login")
+    response = post_form(client, "/login", {
+        "username": "qa-admin",
+        "password": "QA-only-password-2026-do-not-reuse",
+        "next": target,
+    })
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/admin"
 
 
 def test_login_locks_after_five_bad_passwords(client):

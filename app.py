@@ -11,7 +11,7 @@ import time
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
-
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from flask import (
     Flask,
@@ -578,17 +578,37 @@ def close_db(_error=None):
         db.close()
 
 
+def _safe_login_destination(candidate):
+    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+        return None
+    if "\\" in candidate or any(ord(char) < 32 or ord(char) == 127 for char in candidate):
+        return None
+    parsed = urlsplit(candidate)
+    if parsed.scheme or parsed.netloc:
+        return None
+    return candidate
+
+
+def _redirect_to_login():
+    if request.method != "GET":
+        return redirect(url_for("login"))
+    target = request.full_path
+    if target.endswith("?"):
+        target = target[:-1]
+    return redirect(url_for("login", next=target))
+
+
 def login_required(view):
     @wraps(view)
     def wrapped_view(*args, **kwargs):
         if session.get("admin_id") is None:
-            return redirect(url_for("login"))
+            return _redirect_to_login()
         admin = get_db().execute(
             "SELECT session_version FROM admins WHERE id = ?", (session["admin_id"],)
         ).fetchone()
         if admin is None or session.get("session_version") != admin["session_version"]:
             session.clear()
-            return redirect(url_for("login"))
+            return _redirect_to_login()
         return view(*args, **kwargs)
 
     return wrapped_view
@@ -1067,6 +1087,9 @@ def home():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    next_url = _safe_login_destination(
+        request.form.get("next") or request.args.get("next", "")
+    )
     if request.method == "POST":
         username = request.form.get("username", "").strip()[:64]
         password = request.form.get("password", "")[:1025]
@@ -1081,7 +1104,10 @@ def login():
             flash("اسم المستخدم أو كلمة المرور غير صحيحة. حاول لاحقًا.", "error")
             settings = get_app_settings()
             venue_phone = settings.get("venue_phone", "").strip()
-            return render_template("login.html", venue_phone=venue_phone, whatsapp_number=re.sub(r"\D", "", venue_phone)), 429
+            return render_template(
+                "login.html", venue_phone=venue_phone,
+                whatsapp_number=re.sub(r"\D", "", venue_phone), next_url=next_url or "",
+            ), 429
         admin = get_db().execute(
             "SELECT id, username, password_hash, session_version FROM admins WHERE username = ?",
             (username,),
@@ -1097,7 +1123,7 @@ def login():
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
             session["session_version"] = admin["session_version"]
-            return redirect(url_for("admin_home"))
+            return redirect(next_url or url_for("admin_home"))
         if attempt is not None and now - attempt["window_started"] < 900:
             failures = attempt["failures"] + 1
             window_started = attempt["window_started"]
@@ -1120,7 +1146,10 @@ def login():
         flash("اسم المستخدم أو كلمة المرور غير صحيحة.", "error")
     settings = get_app_settings()
     venue_phone = settings.get("venue_phone", "").strip()
-    return render_template("login.html", venue_phone=venue_phone, whatsapp_number=re.sub(r"\D", "", venue_phone))
+    return render_template(
+        "login.html", venue_phone=venue_phone,
+        whatsapp_number=re.sub(r"\D", "", venue_phone), next_url=next_url or "",
+    )
 
 
 @app.route("/admin", methods=["GET"])
