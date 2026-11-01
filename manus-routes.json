@@ -8,7 +8,6 @@
     {"path": "/admin/reports", "title": "التقارير"},
     {"path": "/public-schedule", "title": "مواعيد الملعب للعملاء"},
     {"path": "/admin/booking", "title": "الحجوزات"},
-    {"path": "/admin/bookings", "title": "الحجوزات"},
     {"path": "/admin/booking/hours", "title": "ساعات الحجز"},
     {"path": "/admin/bookings/new", "title": "إنشاء حجز"},
     {"path": "/admin/recurring-bookings/new", "title": "إنشاء حجز أسبوعي"},
