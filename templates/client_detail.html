@@ -7,10 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/print.js', v='1') }}" defer></script>
   {% include '_pwa_head.html' %}
 </head>
-<body class="printable-page">
+<body>
   {% include "_admin_nav.html" %}
   <main class="page-shell">
     <header class="page-header">
@@ -20,9 +19,8 @@
         <p class="muted compact">{{ client['phone'] }}{% if client['notes'] %} — {{ client['notes'] }}{% endif %}</p>
       </div>
       <div class="client-detail-actions">
-        <button class="secondary no-print" type="button" data-print-trigger>طباعة ملف العميل</button>
-        <a class="button-link secondary no-print" href="{{ url_for('clients_list') }}">العملاء</a>
-        <a class="button-link no-print" href="{{ url_for('client_edit', client_id=client['id']) }}">تعديل العميل</a>
+        <a class="button-link secondary" href="{{ url_for('clients_list') }}">العملاء</a>
+        <a class="button-link" href="{{ url_for('client_edit', client_id=client['id']) }}">تعديل العميل</a>
       </div>
     </header>
 

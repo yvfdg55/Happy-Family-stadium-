@@ -8,10 +8,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/print.js', v='1') }}" defer></script>
   {% include '_pwa_head.html' %}
 </head>
-<body class="printable-page">
+<body>
   {% include "_admin_nav.html" %}
   <main class="page-shell">
     <header class="page-header">
@@ -20,10 +19,7 @@
         <h1>الحجوزات</h1>
         <p class="muted compact">اختر يومًا لعرض ساعات الحجز في الصفحة نفسها.</p>
       </div>
-      <div class="booking-header-actions">
-        <button class="secondary no-print" type="button" data-print-trigger>طباعة التقويم</button>
-        <a class="button-link secondary no-print" href="{{ url_for('admin_home') }}">الرئيسية</a>
-      </div>
+      <a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a>
     </header>
     <section class="schedule-meta" aria-label="دورة يوم الملعب">
       تبدأ دورة يوم الملعب الساعة <strong>{{ time_label(work_start) }}</strong> وتنتهي الساعة <strong>{{ time_label(work_end_label) }}</strong>
