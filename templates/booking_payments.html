@@ -7,18 +7,23 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/print.js', v='1') }}" defer></script>
   {% include '_pwa_head.html' %}
 </head>
-<body>
+<body class="printable-page payment-print-page">
   {% include "_admin_nav.html" %}
   <main class="page-shell narrow">
     <header class="page-header">
       <div>
         <p class="eyebrow">نظام إدارة الملعب</p>
         <h1>تفاصيل الحجز</h1>
+        <p class="print-only print-document-title">إيصال / كشف دفعات الحجز</p>
         <p class="muted compact">{{ booking['client_name'] }} — {{ booking['booking_date'] }}، {{ booking['start_time']|arabic_time }} - {{ booking['end_time']|arabic_time }}</p>
       </div>
-      <a class="button-link secondary" href="{{ url_for('booking_screen', date=booking['booking_date']) }}">العودة لساعات الحجز</a>
+      <div class="booking-header-actions">
+        <button class="secondary no-print" type="button" data-print-trigger>طباعة كشف الدفعات</button>
+        <a class="button-link secondary no-print" href="{{ url_for('booking_screen', date=booking['booking_date']) }}">العودة لساعات الحجز</a>
+      </div>
     </header>
 
     {% if booking['weekly_rule_id'] %}
@@ -82,9 +87,10 @@
       </div>
       <div class="payment-history">
         {% for payment in payments %}
-          <article class="payment-history-row">
+          <article class="payment-history-row" data-payment-row>
             <span>{{ payment['paid_at_local'] }}</span>
             <strong>{{ '{:,}'.format(payment['amount']) }}</strong>
+            <button class="secondary small no-print" type="button" data-print-payment aria-label="طباعة إيصال هذه الدفعة">طباعة الإيصال</button>
           </article>
         {% else %}
           <div class="empty-state"><p>لم تُسجل دفعات لهذا الحجز بعد.</p></div>

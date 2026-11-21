@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('theme_css', v=theme_css_version()) }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/print.js', v='1') }}" defer></script>
   {% include '_pwa_head.html' %}
 </head>
-<body>
+<body class="printable-page">
   {% include "_admin_nav.html" %}
   {% macro report_metrics(summary) %}
     <div class="report-metrics">
@@ -41,7 +42,10 @@
         <p class="muted compact">تعتمد الحسابات على يوم الملعب {{ cycle_description }}. يُحتسب حجز السبت 23:00 إلى الأحد 01:00 ضمن السبت. الحجوزات الملغاة غير مشمولة.</p>
         <p class="muted compact">تُحدَّث التقارير تلقائيًا كل دقيقة؛ ويتوقف التحديث أثناء تعديل الفترة المخصصة.</p>
       </div>
-      <a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a>
+      <div class="booking-header-actions">
+        <button class="secondary no-print" type="button" data-print-trigger>طباعة التقارير المالية</button>
+        <a class="button-link secondary no-print" href="{{ url_for('admin_home') }}">الرئيسية</a>
+      </div>
     </header>
 
     <section class="report-grid" aria-label="التقارير الجاهزة">
@@ -111,6 +115,7 @@
         <div>
           <h2 id="weekly-report-title">تقرير الحجوزات الأسبوعية</h2>
           <p class="muted compact">يعرض المناسبات الأسبوعية المسجلة ضمن الفترة، مع المبالغ المحصلة والمتبقية.</p>
+          <p class="print-only">الفترة الأسبوعية: {{ weekly_start }} — {{ weekly_end }}{% if weekly_client %} · العميل: {{ weekly_client }}{% endif %}</p>
         </div>
       </div>
 

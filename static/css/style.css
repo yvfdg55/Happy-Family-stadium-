@@ -685,3 +685,187 @@ button.danger:hover { background: #ffe4e6; }
 @media (min-width: 640px) {
   .weekly-report-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+
+.payment-history-row button { width: auto; min-height: 2.4rem; margin-top: 0; padding: .45rem .65rem; white-space: nowrap; }
+.print-only { display: none; }
+
+@page {
+  size: A4 portrait;
+  margin: 11mm;
+}
+
+@media print {
+  body.printable-page {
+    min-width: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    color-scheme: light !important;
+    font-size: 9pt;
+    line-height: 1.4;
+    --navy: #111;
+    --blue: #111;
+    --blue-dark: #111;
+    --primary: #111;
+    --success: #111;
+    --warning: #111;
+    --info: #111;
+    --surface: #fff;
+    --surface-muted: #fff;
+    --muted: #444;
+    --line: #aaa;
+    --bg: #fff;
+    --danger-bg: #fff;
+    --danger: #111;
+  }
+
+  body.printable-page * {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  body.printable-page .admin-context-nav,
+  body.printable-page .theme-toggle,
+  body.printable-page .no-print,
+  body.printable-page form,
+  body.printable-page button,
+  body.printable-page .button-link,
+  body.printable-page .alert {
+    display: none !important;
+  }
+
+  body.printable-page .print-only { display: block !important; }
+  body.printable-page .page-shell,
+  body.printable-page .page-shell.narrow {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printable-page .page-header {
+    align-items: flex-start;
+    margin-bottom: .6rem;
+    padding-bottom: .45rem;
+    border-bottom: 1px solid #888;
+  }
+
+  body.printable-page .page-header h1 { margin: 0; color: #111 !important; font-size: 19pt; }
+  body.printable-page .print-document-title { margin: .2rem 0; font-size: 13pt; font-weight: 700; }
+  body.printable-page.payment-print-page .page-header h1 { display: none !important; }
+  body.printable-page.payment-print-page .print-document-title { font-size: 19pt; }
+  body.printable-page h2 { color: #111 !important; font-size: 13pt; }
+  body.printable-page h3 { color: #111 !important; font-size: 10pt; }
+  body.printable-page a { color: #111 !important; text-decoration: none !important; }
+  body.printable-page .muted,
+  body.printable-page .eyebrow,
+  body.printable-page .field-help { color: #333 !important; }
+
+  body.printable-page .schedule-meta,
+  body.printable-page .day-card,
+  body.printable-page .hour-card,
+  body.printable-page .payment-summary-card,
+  body.printable-page .deposit-summary-card,
+  body.printable-page .payment-history-row,
+  body.printable-page .report-card,
+  body.printable-page .report-metric,
+  body.printable-page .weekly-report-summary > div,
+  body.printable-page .weekly-occurrence-card,
+  body.printable-page .client-stat,
+  body.printable-page .client-booking-entry,
+  body.printable-page .deposit-client-section,
+  body.printable-page .deposit-ledger-row,
+  body.printable-page .empty-state,
+  body.printable-page .recurring-notice {
+    color: #111 !important;
+    background: #fff !important;
+    border-color: #888 !important;
+  }
+
+  body.printable-page .days-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    overflow: visible;
+    padding: 0 0 .35rem;
+  }
+
+  body.printable-page .day-card {
+    flex: initial;
+    min-width: 0;
+    min-height: 0;
+    padding: 4px;
+    border-radius: 3px;
+    font-size: 7.5pt;
+  }
+
+  body.printable-page .day-name,
+  body.printable-page .day-booking-count { color: #222 !important; font-size: 7pt; }
+  body.printable-page .booking-hours-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  body.printable-page .hour-card {
+    min-height: 0;
+    padding: 4px 2px;
+    border-radius: 3px;
+    font-size: 7.5pt;
+    break-inside: avoid;
+  }
+  body.printable-page .hour-time { font-size: 8.5pt; }
+  body.printable-page .hour-client,
+  body.printable-page .hour-phone {
+    max-width: none;
+    overflow: visible;
+    font-size: 7pt;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body.printable-page .recurring-instance-link { display: none !important; }
+
+  body.printable-page .payment-summary-card,
+  body.printable-page .deposit-summary-card,
+  body.printable-page .payment-history-row,
+  body.printable-page .report-card,
+  body.printable-page .weekly-occurrence-card,
+  body.printable-page .client-booking-entry { break-inside: avoid; }
+  body.printable-page .payment-state,
+  body.printable-page .booking-status {
+    color: #111 !important;
+    background: #fff !important;
+    border: 1px solid #888;
+  }
+  body.printable-page .payment-history-row { padding: .45rem .6rem; }
+
+  body.printable-page .report-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; }
+  body.printable-page .report-card { gap: .45rem; padding: .55rem; }
+  body.printable-page .report-metrics { grid-template-columns: 1fr; gap: 3px; }
+  body.printable-page .report-metric { gap: 2px; padding: 4px; border: 1px solid #ddd; }
+  body.printable-page .report-metric span,
+  body.printable-page .finance-metrics span,
+  body.printable-page .weekly-report-summary span,
+  body.printable-page .weekly-occurrence-finance span { color: #333 !important; font-size: 7pt; }
+  body.printable-page .report-metric strong,
+  body.printable-page .finance-metrics strong { color: #111 !important; font-size: 8pt; }
+  body.printable-page .finance-metrics { gap: 3px; }
+  body.printable-page .weekly-report-form,
+  body.printable-page .custom-report-form { display: none !important; }
+  body.printable-page .weekly-report-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  body.printable-page .weekly-report-summary > div { gap: 2px; padding: 4px; }
+  body.printable-page .weekly-occurrence-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  body.printable-page .weekly-occurrence-card { gap: .35rem; padding: .45rem; }
+  body.printable-page .weekly-occurrence-finance { gap: 3px; }
+  body.printable-page .weekly-occurrence-finance strong { font-size: 8pt; }
+
+  body.printable-page .client-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  body.printable-page .client-booking-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  body.printable-page .client-booking-entry { gap: .4rem; padding: .5rem; }
+  body.printable-page .client-booking-values { gap: 4px; }
+  body.printable-page .client-summary-note { margin-bottom: .4rem; }
+
+  body.printable-page[data-print-mode="single-payment"] .payment-history-row:not(.print-selected) {
+    display: none !important;
+  }
+  body.printable-page[data-print-mode="single-payment"] .payment-history-row.print-selected {
+    display: flex !important;
+  }
+}
