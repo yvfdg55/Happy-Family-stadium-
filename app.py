@@ -11,7 +11,7 @@ import time
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
-
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from flask import (
     Flask,
@@ -578,17 +578,37 @@ def close_db(_error=None):
         db.close()
 
 
+def _safe_login_destination(candidate):
+    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+        return None
+    if "\\" in candidate or any(ord(char) < 32 or ord(char) == 127 for char in candidate):
+        return None
+    parsed = urlsplit(candidate)
+    if parsed.scheme or parsed.netloc:
+        return None
+    return candidate
+
+
+def _redirect_to_login():
+    if request.method != "GET":
+        return redirect(url_for("login"))
+    target = request.full_path
+    if target.endswith("?"):
+        target = target[:-1]
+    return redirect(url_for("login", next=target))
+
+
 def login_required(view):
     @wraps(view)
     def wrapped_view(*args, **kwargs):
         if session.get("admin_id") is None:
-            return redirect(url_for("login"))
+            return _redirect_to_login()
         admin = get_db().execute(
             "SELECT session_version FROM admins WHERE id = ?", (session["admin_id"],)
         ).fetchone()
         if admin is None or session.get("session_version") != admin["session_version"]:
             session.clear()
-            return redirect(url_for("login"))
+            return _redirect_to_login()
         return view(*args, **kwargs)
 
     return wrapped_view
@@ -1067,6 +1087,9 @@ def home():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    next_url = _safe_login_destination(
+        request.form.get("next") or request.args.get("next", "")
+    )
     if request.method == "POST":
         username = request.form.get("username", "").strip()[:64]
         password = request.form.get("password", "")[:1025]
@@ -1081,7 +1104,10 @@ def login():
             flash("اسم المستخدم أو كلمة المرور غير صحيحة. حاول لاحقًا.", "error")
             settings = get_app_settings()
             venue_phone = settings.get("venue_phone", "").strip()
-            return render_template("login.html", venue_phone=venue_phone, whatsapp_number=re.sub(r"\D", "", venue_phone)), 429
+            return render_template(
+                "login.html", venue_phone=venue_phone,
+                whatsapp_number=re.sub(r"\D", "", venue_phone), next_url=next_url or "",
+            ), 429
         admin = get_db().execute(
             "SELECT id, username, password_hash, session_version FROM admins WHERE username = ?",
             (username,),
@@ -1097,7 +1123,7 @@ def login():
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
             session["session_version"] = admin["session_version"]
-            return redirect(url_for("admin_home"))
+            return redirect(next_url or url_for("admin_home"))
         if attempt is not None and now - attempt["window_started"] < 900:
             failures = attempt["failures"] + 1
             window_started = attempt["window_started"]
@@ -1120,7 +1146,10 @@ def login():
         flash("اسم المستخدم أو كلمة المرور غير صحيحة.", "error")
     settings = get_app_settings()
     venue_phone = settings.get("venue_phone", "").strip()
-    return render_template("login.html", venue_phone=venue_phone, whatsapp_number=re.sub(r"\D", "", venue_phone))
+    return render_template(
+        "login.html", venue_phone=venue_phone,
+        whatsapp_number=re.sub(r"\D", "", venue_phone), next_url=next_url or "",
+    )
 
 
 @app.route("/admin", methods=["GET"])
@@ -1707,9 +1736,10 @@ def public_schedule():
         policy_error=None,
         **page_context,
         slots=build_public_slots(selected_day, settings),
-    )
+        )
 
 
+@app.route("/admin/bookings", methods=["GET"])
 @app.route("/admin/booking", methods=["GET"])
 @login_required
 def booking_screen():
@@ -1865,6 +1895,8 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
     ).fetchone()
     if rule is None:
         return 0
+    if weeks <= 0:
+        return 0
     if not 0 <= rule["hourly_rate"] <= MAX_FINANCIAL_AMOUNT:
         raise ValueError("سعر قاعدة الحجز الأسبوعي خارج الحد المسموح؛ صحّح السعر من الإعدادات.")
     recurring_total = rule["hourly_rate"] * rule["duration_hours"]
@@ -1877,27 +1909,45 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
         return 0
     end_time = format_clock(clock_minutes(rule["start_time"]) + rule["duration_hours"] * 60)
     first_occurrence = next_recurring_occurrence_date(rule["weekday"], rule["start_time"], settings)
-    created = 0
-    for week in range(weeks):
-        booking_date = first_occurrence + timedelta(days=week * 7)
-        deleted_occurrence = db.execute(
-            "SELECT 1 FROM recurring_booking_exceptions WHERE rule_id = ? AND booking_date = ?",
-            (rule_id, booking_date.isoformat()),
-        ).fetchone()
-        if deleted_occurrence:
-            continue
-        existing_rule_booking = db.execute(
-            "SELECT id FROM bookings WHERE weekly_rule_id = ? AND booking_date = ?",
-            (rule_id, booking_date.isoformat()),
-        ).fetchone()
-        if existing_rule_booking:
-            continue
-        new_end = start_offset + rule["duration_hours"] * 60
-        conflict = False
+    occurrence_dates = [
+        (first_occurrence + timedelta(days=week * 7)).isoformat()
+        for week in range(weeks)
+    ]
+    date_placeholders = ", ".join("?" for _ in occurrence_dates)
+    parameters = (rule_id, *occurrence_dates)
+    deleted_dates = {
+        row["booking_date"]
         for row in db.execute(
-            "SELECT start_time, duration_hours FROM bookings WHERE booking_date = ? AND status = 'active'",
-            (booking_date.isoformat(),),
-        ).fetchall():
+            "SELECT booking_date FROM recurring_booking_exceptions "
+            f"WHERE rule_id = ? AND booking_date IN ({date_placeholders})",
+            parameters,
+        ).fetchall()
+    }
+    existing_dates = {
+        row["booking_date"]
+        for row in db.execute(
+            "SELECT booking_date FROM bookings "
+            f"WHERE weekly_rule_id = ? AND booking_date IN ({date_placeholders})",
+            parameters,
+        ).fetchall()
+    }
+    bookings_by_date = {}
+    for row in db.execute(
+        "SELECT booking_date, start_time, duration_hours FROM bookings "
+        f"WHERE status = 'active' AND booking_date IN ({date_placeholders})",
+        occurrence_dates,
+    ).fetchall():
+        bookings_by_date.setdefault(row["booking_date"], []).append(row)
+
+    created = 0
+    new_end = start_offset + rule["duration_hours"] * 60
+    for booking_date in occurrence_dates:
+        if booking_date in deleted_dates:
+            continue
+        if booking_date in existing_dates:
+            continue
+        conflict = False
+        for row in bookings_by_date.get(booking_date, ()):
             old_start = cycle_offset(row["start_time"], cycle_start_minutes)
             old_end = old_start + row["duration_hours"] * 60
             if start_offset < old_end and new_end > old_start:
@@ -1913,7 +1963,7 @@ def materialize_recurring_rule(db, rule_id, weeks=52):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'recurring', ?)
             """,
             (
-                rule["client_id"], booking_date.isoformat(), rule["start_time"], end_time,
+                rule["client_id"], booking_date, rule["start_time"], end_time,
                 rule["hourly_rate"], rule["duration_hours"],
                 recurring_total, rule["notes"], rule_id,
             ),

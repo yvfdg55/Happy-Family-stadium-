@@ -25,6 +25,7 @@
 
       <form method="post" class="login-form">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
         <label for="username">اسم المستخدم</label>
         <input id="username" name="username" type="text" autocomplete="username" required autofocus>
 
