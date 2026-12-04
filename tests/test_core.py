@@ -258,9 +258,9 @@ def test_session_version_revokes_stale_session(client):
 def test_manifests_worker_and_icons_are_available(client):
     worker = client.get("/service-worker.js")
     assert worker.status_code == 200 and worker.headers["Service-Worker-Allowed"] == "/"
-    # The app currently ships cache-busting version 17.
+    # The app ships the offline-first cache and outbox worker.
     source = worker.get_data(as_text=True)
-    assert "static-v17" in source
+    assert "offline-v18" in source and "outbox" in source
     expected_icons = [
         "/static/icons/icon-192-no-yellow.png",
         "/static/icons/icon-512-no-yellow.png",
@@ -281,7 +281,8 @@ def test_manifests_worker_and_icons_are_available(client):
     admin_page = client.get("/admin").get_data(as_text=True)
     assert "v=16" in admin_page and "icon-192-no-yellow.png" in admin_page
     assert "icons/icon-192.png" not in admin_page
-    assert "CACHEABLE_PATHS.has(url.pathname)" in source and "'/public-schedule'" not in source and "'/admin'" not in source
+    assert "request.mode === 'navigate'" in source
+    assert "queueRequest(request)" in source and "replayOutbox" in source
 
 
 def test_settings_validation_and_persistence(client):

@@ -220,6 +220,17 @@ button.secondary:hover, .button-link.secondary:hover { background: #e8edd1; }
 .alert.success { color: #166534; background: #ecfdf5; }
 .alert.info { color: #164e63; background: #e0f2fe; }
 [data-theme="dark"] .alert.info { color: #c7e7ff; background: #19324c; }
+.offline-status { position: fixed; z-index: 20; left: 1rem; bottom: 1rem; display: flex; align-items: center; gap: .45rem; max-width: min(30rem, calc(100vw - 2rem)); padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); box-shadow: var(--shadow-soft); font-size: .78rem; font-weight: 700; }
+.offline-status-dot { width: .55rem; height: .55rem; flex: 0 0 auto; border-radius: 50%; background: #16a34a; }
+.offline-status.offline, .offline-status.error, .offline-status.auth { color: #991b1b; background: #fff1f2; }
+.offline-status.offline .offline-status-dot, .offline-status.error .offline-status-dot, .offline-status.auth .offline-status-dot { background: #dc2626; }
+.offline-status.syncing, .offline-status.pending, .offline-status.queued { color: #92400e; background: #fffbeb; }
+.offline-status.syncing .offline-status-dot, .offline-status.pending .offline-status-dot, .offline-status.queued .offline-status-dot { background: #d97706; }
+.offline-status.synced { color: #166534; background: #ecfdf5; }
+.offline-sync-button { border: 0; border-radius: 999px; padding: .25rem .55rem; background: var(--primary); color: #fff; font: inherit; cursor: pointer; }
+[data-theme="dark"] .offline-status.offline, [data-theme="dark"] .offline-status.error, [data-theme="dark"] .offline-status.auth { color: #fecaca; background: #3a1f24; }
+[data-theme="dark"] .offline-status.syncing, [data-theme="dark"] .offline-status.pending, [data-theme="dark"] .offline-status.queued { color: #fde68a; background: #3b2d16; }
+@media (max-width: 560px) { .offline-status { left: .6rem; bottom: .6rem; right: .6rem; justify-content: center; } }
 
 .page-shell {
   width: min(100%, 60rem);
