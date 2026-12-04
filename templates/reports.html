@@ -41,7 +41,7 @@
         <p class="muted compact">تعتمد الحسابات على يوم الملعب {{ cycle_description }}. يُحتسب حجز السبت 23:00 إلى الأحد 01:00 ضمن السبت. الحجوزات الملغاة غير مشمولة.</p>
         <p class="muted compact">تُحدَّث التقارير تلقائيًا كل دقيقة؛ ويتوقف التحديث أثناء تعديل الفترة المخصصة.</p>
       </div>
-      <a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a>
+      <div class="page-header-actions no-print"><button class="button-link secondary print-button" type="button" onclick="window.print()">طباعة</button><a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a></div>
     </header>
 
     <section class="report-grid" aria-label="التقارير الجاهزة">

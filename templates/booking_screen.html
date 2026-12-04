@@ -19,7 +19,7 @@
         <h1>الحجوزات</h1>
         <p class="muted compact">اختر يومًا لعرض ساعات الحجز في الصفحة نفسها.</p>
       </div>
-      <a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a>
+      <div class="page-header-actions no-print"><button class="button-link secondary print-button" type="button" onclick="window.print()">طباعة</button><a class="button-link secondary" href="{{ url_for('admin_home') }}">الرئيسية</a></div>
     </header>
     <section class="schedule-meta" aria-label="دورة يوم الملعب">
       تبدأ دورة يوم الملعب الساعة <strong>{{ time_label(work_start) }}</strong> وتنتهي الساعة <strong>{{ time_label(work_end_label) }}</strong>

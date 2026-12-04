@@ -18,7 +18,8 @@
         <h1>{{ client['name'] }}</h1>
         <p class="muted compact">{{ client['phone'] }}{% if client['notes'] %} — {{ client['notes'] }}{% endif %}</p>
       </div>
-      <div class="client-detail-actions">
+      <div class="client-detail-actions no-print">
+        <button class="button-link secondary print-button" type="button" onclick="window.print()">طباعة</button>
         <a class="button-link secondary" href="{{ url_for('clients_list') }}">العملاء</a>
         <a class="button-link" href="{{ url_for('client_edit', client_id=client['id']) }}">تعديل العميل</a>
       </div>

@@ -16,6 +16,7 @@
       <img class="public-brand-logo" src="{{ url_for('static', filename='icons/icon-192-no-yellow.png') }}" alt="شعار Happy Family Resort">
       <p class="eyebrow">{{ venue_name }}</p>
       <h1>مواعيد الملعب</h1>
+      <button class="button-link secondary print-button no-print" type="button" onclick="window.print()">طباعة المواعيد</button>
       {% if venue_phone %}
         <div class="public-contact-links" aria-label="التواصل مع الملعب">
           <a href="tel:{{ venue_phone }}">اتصال</a>
