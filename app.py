@@ -762,8 +762,30 @@ def get_booking_report_summary(start_date, end_date):
 
 
 def get_finance_summary(start_date, end_date):
-    booking = get_booking_report_summary(start_date, end_date)
     db = get_db()
+    offset_hours = int(APP_TIMEZONE.utcoffset(None).total_seconds() // 3600)
+    if USING_MYSQL:
+        paid_local_date = f"DATE(DATE_ADD(paid_at, INTERVAL {offset_hours} HOUR))"
+        payment_income_sql = f"""
+            SELECT COALESCE(SUM(amount), 0)
+            FROM booking_payments
+            WHERE {paid_local_date} >= ? AND {paid_local_date} <= ?
+        """
+    else:
+        local_time_modifier = f"{offset_hours:+d} hours"
+        payment_income_sql = """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM booking_payments
+            WHERE date(datetime(paid_at, ?)) >= ?
+              AND date(datetime(paid_at, ?)) <= ?
+        """
+    if USING_MYSQL:
+        booking_income = db.execute(payment_income_sql, (start_date, end_date)).fetchone()[0]
+    else:
+        booking_income = db.execute(
+            payment_income_sql,
+            (local_time_modifier, start_date, local_time_modifier, end_date),
+        ).fetchone()[0]
     other_income = db.execute(
         "SELECT COALESCE(SUM(amount), 0) FROM other_income WHERE income_date >= ? AND income_date <= ?",
         (start_date, end_date),
@@ -772,7 +794,7 @@ def get_finance_summary(start_date, end_date):
         "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE expense_date >= ? AND expense_date <= ?",
         (start_date, end_date),
     ).fetchone()[0]
-    booking_income = int(booking["total_paid"] or 0)
+    booking_income = int(booking_income or 0)
     other_income = int(other_income or 0)
     expenses = int(expenses or 0)
     return {

@@ -136,9 +136,19 @@ def test_financial_validation_rejects_bad_input(client,amount,category,method,da
 def test_finance_summary_totals(client):
     customer=add_client(); booking=insert_booking(customer,booking_date="2025-01-06",hourly_rate=100,duration=2,total=200)
     with stadium.app.app_context():
-        db=stadium.get_db(); db.execute("INSERT INTO booking_payments (booking_id,amount) VALUES (?,80)",(booking,)); db.execute("INSERT INTO other_income (amount,category,payment_method,income_date) VALUES (50,'بيع','cash','2025-01-06')"); db.execute("INSERT INTO expenses (amount,category,payment_method,expense_date) VALUES (30,'كهرباء','cash','2025-01-06')"); db.commit()
+        db=stadium.get_db(); db.execute("INSERT INTO booking_payments (booking_id,amount,paid_at) VALUES (?,80,'2025-01-06 12:00:00')",(booking,)); db.execute("INSERT INTO other_income (amount,category,payment_method,income_date) VALUES (50,'بيع','cash','2025-01-06')"); db.execute("INSERT INTO expenses (amount,category,payment_method,expense_date) VALUES (30,'كهرباء','cash','2025-01-06')"); db.commit()
         summary=stadium.get_finance_summary("2025-01-06","2025-01-06")
     assert summary=={"booking_income":80,"other_income":50,"total_income":130,"expenses":30,"net_income":100}
+
+
+def test_booking_deposit_income_uses_payment_date_not_booking_date(client):
+    customer=add_client(); booking=insert_booking(customer,booking_date="2025-01-10",hourly_rate=100,duration=2,total=200)
+    with stadium.app.app_context():
+        db=stadium.get_db(); db.execute("INSERT INTO booking_payments (booking_id,amount,paid_at) VALUES (?,80,'2025-01-06 12:00:00')",(booking,)); db.commit()
+        payment_day=stadium.get_finance_summary("2025-01-06","2025-01-06")
+        booking_day=stadium.get_finance_summary("2025-01-10","2025-01-10")
+    assert payment_day["booking_income"] == 80
+    assert booking_day["booking_income"] == 0
 
 
 def test_custom_reports_validate_period(client):
